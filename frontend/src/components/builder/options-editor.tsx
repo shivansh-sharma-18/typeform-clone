@@ -2,15 +2,28 @@
 
 import { ArrowDown, ArrowUp, Plus, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import type { QuestionOption, QuestionType } from "@/types/form";
+import {
+  buildControlSurfaceStyle,
+  resolveComponentStyle,
+} from "@/lib/component-design";
+import type { FormTheme, QuestionOption, QuestionType } from "@/types/form";
 
 export interface OptionsEditorProps {
   type: Extract<QuestionType, "multiple_choice" | "dropdown">;
   options: QuestionOption[];
   onChange: (nextOptions: QuestionOption[]) => void;
+  theme?: FormTheme;
 }
 
-export function OptionsEditor({ type, options, onChange }: OptionsEditorProps) {
+export function OptionsEditor({
+  type,
+  options,
+  onChange,
+  theme,
+}: OptionsEditorProps) {
+  const resolved = theme ? resolveComponentStyle(theme, type) : null;
+  const surfaceStyle =
+    resolved && theme ? buildControlSurfaceStyle(resolved, theme) : undefined;
   function handleLabelChange(optionId: string, label: string) {
     onChange(
       options.map((opt) => (opt.id === optionId ? { ...opt, label } : opt))
@@ -44,9 +57,28 @@ export function OptionsEditor({ type, options, onChange }: OptionsEditorProps) {
       {options.map((option, index) => (
         <div
           key={option.id}
-          className="group flex items-center gap-2 rounded-lg border border-border bg-background/60 px-3 py-1.5 transition-colors focus-within:border-primary focus-within:bg-surface"
+          style={surfaceStyle}
+          className={
+            surfaceStyle
+              ? "group flex items-center gap-2 px-3 py-1.5 transition-all"
+              : "group flex items-center gap-2 rounded-lg border border-border bg-background/60 px-3 py-1.5 transition-colors focus-within:border-primary focus-within:bg-surface"
+          }
         >
-          <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded border border-border bg-surface text-[11px] font-semibold text-secondary tabular-nums">
+          <span
+            style={
+              resolved
+                ? {
+                    borderColor: resolved.borderColor,
+                    color: resolved.textColor,
+                  }
+                : undefined
+            }
+            className={
+              resolved
+                ? "flex h-5 w-5 shrink-0 items-center justify-center rounded border text-[11px] font-semibold tabular-nums"
+                : "flex h-5 w-5 shrink-0 items-center justify-center rounded border border-border bg-surface text-[11px] font-semibold text-secondary tabular-nums"
+            }
+          >
             {type === "multiple_choice"
               ? String.fromCharCode(65 + (index % 26))
               : index + 1}
@@ -58,7 +90,12 @@ export function OptionsEditor({ type, options, onChange }: OptionsEditorProps) {
             onChange={(e) => handleLabelChange(option.id, e.target.value)}
             placeholder={`Option ${index + 1}`}
             aria-label={`Option ${index + 1}`}
-            className="min-w-0 flex-1 bg-transparent py-1 text-sm text-primary placeholder:text-secondary/60 focus:outline-none"
+            style={resolved ? { color: resolved.textColor } : undefined}
+            className={
+              resolved
+                ? "min-w-0 flex-1 bg-transparent py-1 text-sm placeholder:text-current placeholder:opacity-45 focus:outline-none"
+                : "min-w-0 flex-1 bg-transparent py-1 text-sm text-primary placeholder:text-secondary/60 focus:outline-none"
+            }
           />
 
           <div className="flex items-center gap-0.5 opacity-80 transition-opacity group-hover:opacity-100">
@@ -68,7 +105,8 @@ export function OptionsEditor({ type, options, onChange }: OptionsEditorProps) {
               onClick={() => handleMoveOption(index, -1)}
               disabled={index === 0}
               aria-label={`Move option ${index + 1} up`}
-              className="h-7 w-7"
+              style={resolved ? { color: resolved.textColor } : undefined}
+              className="h-7 w-7 hover:bg-black/10"
             >
               <ArrowUp className="h-3.5 w-3.5" />
             </Button>
@@ -78,7 +116,8 @@ export function OptionsEditor({ type, options, onChange }: OptionsEditorProps) {
               onClick={() => handleMoveOption(index, 1)}
               disabled={index === options.length - 1}
               aria-label={`Move option ${index + 1} down`}
-              className="h-7 w-7"
+              style={resolved ? { color: resolved.textColor } : undefined}
+              className="h-7 w-7 hover:bg-black/10"
             >
               <ArrowDown className="h-3.5 w-3.5" />
             </Button>
@@ -88,7 +127,8 @@ export function OptionsEditor({ type, options, onChange }: OptionsEditorProps) {
               onClick={() => handleDeleteOption(option.id)}
               disabled={options.length <= 1}
               aria-label={`Delete option ${index + 1}`}
-              className="h-7 w-7 hover:text-error"
+              style={resolved ? { color: resolved.textColor } : undefined}
+              className="h-7 w-7 hover:bg-black/10 hover:text-error"
             >
               <Trash2 className="h-3.5 w-3.5" />
             </Button>
@@ -100,6 +140,15 @@ export function OptionsEditor({ type, options, onChange }: OptionsEditorProps) {
         variant="secondary"
         size="sm"
         onClick={handleAddOption}
+        style={
+          resolved
+            ? {
+                backgroundColor: "transparent",
+                borderColor: resolved.borderColor,
+                color: resolved.textColor,
+              }
+            : undefined
+        }
         className="mt-1 h-8 text-xs"
       >
         <Plus className="h-3.5 w-3.5" />

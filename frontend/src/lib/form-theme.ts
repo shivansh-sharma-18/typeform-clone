@@ -1,6 +1,8 @@
 import type { CSSProperties } from "react";
 import type {
+  BuilderSelectedPage,
   FormTheme,
+  PageStyleOverride,
   ThankYouScreenConfig,
   ThemeBorderRadius,
   ThemeFont,
@@ -74,6 +76,8 @@ export const DEFAULT_WELCOME_SCREEN: WelcomeScreenConfig = {
   heading: "",
   description: "",
   buttonText: "Start",
+  alignment: "left",
+  spacing: "comfortable",
 };
 
 export const DEFAULT_THANK_YOU_SCREEN: ThankYouScreenConfig = {
@@ -81,6 +85,10 @@ export const DEFAULT_THANK_YOU_SCREEN: ThankYouScreenConfig = {
   heading: "Thank you!",
   description: "",
   buttonText: "Back to start",
+  showIcon: true,
+  iconStyle: "check",
+  alignment: "center",
+  spacing: "comfortable",
 };
 
 const GRADIENT_CSS: Record<ThemeGradient, string | undefined> = {
@@ -94,7 +102,7 @@ const GRADIENT_CSS: Record<ThemeGradient, string | undefined> = {
   mint: "linear-gradient(135deg, rgba(16,185,129,0.14) 0%, rgba(56,189,248,0.10) 100%)",
 };
 
-const FONT_CSS: Record<ThemeFont, string> = {
+export const FONT_CSS: Record<ThemeFont, string> = {
   inter: "var(--font-inter), -apple-system, BlinkMacSystemFont, sans-serif",
   plus_jakarta:
     "var(--font-inter), 'Plus Jakarta Sans', -apple-system, sans-serif",
@@ -172,6 +180,146 @@ export function getThemePrimaryButtonStyle(theme: FormTheme): CSSProperties {
     backgroundColor: theme.accentColor,
     color: isLightAccent ? "#141416" : "#FFFFFF",
     border: "1px solid transparent",
+  };
+}
+
+export function getPageKey(page: BuilderSelectedPage | null): string {
+  if (!page) return "welcome";
+  if (page.kind === "page") return page.pageId;
+  return page.kind === "question" ? page.questionId : page.kind;
+}
+
+/**
+ * Resolves the effective theme for a single page by inheriting global theme
+ * properties and applying any explicit page-level overrides on top.
+ */
+export function resolvePageTheme(theme: FormTheme, pageKey: string): FormTheme {
+  const override = theme.pageOverrides?.[pageKey];
+  if (!override) return theme;
+
+  return {
+    ...theme,
+    backgroundColor: override.backgroundColor ?? theme.backgroundColor,
+    accentColor: override.accentColor ?? theme.accentColor,
+    textColor: override.textColor ?? theme.textColor,
+    fontFamily: override.fontFamily ?? theme.fontFamily,
+    buttonStyle: override.buttonStyle ?? theme.buttonStyle,
+    borderRadius: override.borderRadius ?? theme.borderRadius,
+    backgroundGradient: override.backgroundGradient ?? theme.backgroundGradient,
+    backgroundImageUrl:
+      override.backgroundImageUrl !== undefined
+        ? override.backgroundImageUrl
+        : theme.backgroundImageUrl,
+    layoutSpacing: override.layoutSpacing ?? theme.layoutSpacing,
+    headingScale: override.headingScale ?? theme.headingScale,
+    questionTitleSize: override.questionTitleSize ?? theme.questionTitleSize,
+    questionDescriptionSize:
+      override.questionDescriptionSize ?? theme.questionDescriptionSize,
+  };
+}
+
+export function setPageStyleOverride(
+  theme: FormTheme,
+  pageKey: string,
+  patch: Partial<PageStyleOverride>
+): FormTheme {
+  const nextPage = {
+    ...(theme.pageOverrides?.[pageKey] ?? {}),
+    ...patch,
+  };
+  return {
+    ...theme,
+    pageOverrides: {
+      ...(theme.pageOverrides ?? {}),
+      [pageKey]: nextPage,
+    },
+  };
+}
+
+export function resetPageStyleOverride(
+  theme: FormTheme,
+  pageKey: string,
+  field?: keyof PageStyleOverride
+): FormTheme {
+  const existing = theme.pageOverrides?.[pageKey];
+  if (!existing) return theme;
+
+  const nextOverrides = { ...(theme.pageOverrides ?? {}) };
+  if (!field) {
+    delete nextOverrides[pageKey];
+  } else {
+    const nextPage = { ...existing };
+    delete nextPage[field];
+    if (Object.keys(nextPage).length === 0) {
+      delete nextOverrides[pageKey];
+    } else {
+      nextOverrides[pageKey] = nextPage;
+    }
+  }
+
+  return {
+    ...theme,
+    pageOverrides: nextOverrides,
+  };
+}
+
+export interface ResolvedThankYouCardStyle {
+  backgroundColor: string;
+  backgroundOpacity: number;
+  borderColor: string;
+  borderWidth: number;
+  borderRadius: ThemeBorderRadius;
+  shadow: "none" | "sm" | "md" | "lg";
+  width: "compact" | "medium" | "wide";
+  padding: "compact" | "comfortable" | "spacious";
+  iconVariant: "checkmark" | "circle_check" | "none";
+  iconBackgroundColor: string;
+  iconColor: string;
+  iconSize: "sm" | "md" | "lg";
+  headingFont: ThemeFont;
+  headingSize: "sm" | "md" | "lg";
+  headingColor: string;
+  descriptionFont: ThemeFont;
+  descriptionSize: "sm" | "md" | "lg";
+  descriptionColor: string;
+  buttonStyle: "filled" | "outline" | "soft";
+  buttonColor: string;
+  buttonRadius: ThemeBorderRadius;
+  buttonSize: "sm" | "md" | "lg";
+}
+
+export function resolveThankYouCardStyle(
+  thankYouScreen: ThankYouScreenConfig,
+  effectiveTheme: FormTheme
+): ResolvedThankYouCardStyle {
+  const card = thankYouScreen.card ?? {};
+  const legacyShowIcon = thankYouScreen.showIcon ?? true;
+  const resolvedIconVariant =
+    card.iconVariant ?? (legacyShowIcon ? "circle_check" : "none");
+
+  return {
+    backgroundColor: card.backgroundColor ?? "#FFFFFF",
+    backgroundOpacity: card.backgroundOpacity ?? 100,
+    borderColor: card.borderColor ?? "#E5E5E5",
+    borderWidth: card.borderWidth ?? 1,
+    borderRadius: card.borderRadius ?? "lg",
+    shadow: card.shadow ?? "sm",
+    width: card.width ?? "medium",
+    padding: card.padding ?? thankYouScreen.spacing ?? effectiveTheme.layoutSpacing ?? "comfortable",
+    iconVariant: resolvedIconVariant,
+    iconBackgroundColor: card.iconBackgroundColor ?? "#ECFDF3",
+    iconColor: card.iconColor ?? "#15803D",
+    iconSize: card.iconSize ?? "md",
+    headingFont: card.headingFont ?? effectiveTheme.fontFamily,
+    headingSize: card.headingSize ?? effectiveTheme.headingScale ?? "md",
+    headingColor: card.headingColor ?? "#262627",
+    descriptionFont: card.descriptionFont ?? effectiveTheme.fontFamily,
+    descriptionSize: card.descriptionSize ?? "md",
+    descriptionColor: card.descriptionColor ?? "#6E6E6E",
+    buttonStyle: card.buttonStyle ?? effectiveTheme.buttonStyle,
+    buttonColor: card.buttonColor ?? effectiveTheme.accentColor,
+    buttonRadius: card.buttonRadius ?? effectiveTheme.borderRadius,
+    buttonSize: card.buttonSize ?? "md",
   };
 }
 

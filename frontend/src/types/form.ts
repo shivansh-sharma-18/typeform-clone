@@ -1,3 +1,9 @@
+export type BuilderSelectedPage =
+  | { kind: "welcome" }
+  | { kind: "question"; questionId: string }
+  | { kind: "page"; pageId: string }
+  | { kind: "thank_you" };
+
 export type FormStatus = "draft" | "published" | "unpublished";
 
 export type QuestionType =
@@ -50,6 +56,93 @@ export type ThemeGradient =
   | "midnight"
   | "mint";
 
+export type ComponentPreset = "classic" | "glass" | "outline" | "minimal";
+
+export type TextInputVariant =
+  | "underline"
+  | "filled"
+  | "outline"
+  | "glass"
+  | "transparent";
+
+export type ChoiceInputVariant =
+  | "solid"
+  | "glass"
+  | "outline"
+  | "minimal"
+  | "pill";
+
+export type DropdownInputVariant = "solid" | "glass" | "outline" | "minimal";
+export type YesNoInputVariant = "solid" | "glass" | "outline" | "pill";
+export type RatingInputVariant = "solid" | "outline" | "glass";
+
+export type ComponentVariant =
+  | TextInputVariant
+  | ChoiceInputVariant
+  | DropdownInputVariant
+  | YesNoInputVariant
+  | RatingInputVariant;
+
+export type RatingShape = "square" | "circle" | "pill";
+export type ComponentShadow = "none" | "sm" | "md" | "lg";
+export type ComponentBlur = "none" | "sm" | "md" | "lg";
+export type ComponentSize = "sm" | "md" | "lg";
+export type ComponentSpacing = "compact" | "comfortable" | "spacious";
+export type ComponentHoverStyle = "subtle" | "lift" | "accent" | "none";
+export type ComponentFocusStyle = "accent" | "ring" | "glow";
+export type ComponentSelectedStyle = "accent" | "solid" | "outline" | "soft";
+
+export interface ComponentStyleConfig {
+  variant?: ComponentVariant;
+  shape?: RatingShape;
+  backgroundColor?: string | null;
+  backgroundOpacity?: number;
+  borderColor?: string | null;
+  borderWidth?: number;
+  borderRadius?: ThemeBorderRadius;
+  shadow?: ComponentShadow;
+  blur?: ComponentBlur;
+  textColor?: string | null;
+  placeholderColor?: string | null;
+  hoverStyle?: ComponentHoverStyle;
+  focusStyle?: ComponentFocusStyle;
+  selectedStyle?: ComponentSelectedStyle;
+  size?: ComponentSize;
+  spacing?: ComponentSpacing;
+}
+
+export type PageSpacing = "compact" | "comfortable" | "spacious";
+export type PageAlignment = "left" | "center";
+export type ThankYouIconStyle = "check" | "sparkles" | "heart";
+
+export interface PageStyleOverride {
+  backgroundColor?: string | null;
+  accentColor?: string | null;
+  textColor?: string | null;
+  fontFamily?: ThemeFont | null;
+  buttonStyle?: ThemeButtonStyle | null;
+  borderRadius?: ThemeBorderRadius | null;
+  backgroundGradient?: ThemeGradient | null;
+  backgroundImageUrl?: string | null;
+  layoutSpacing?: PageSpacing | null;
+  headingScale?: ComponentSize | null;
+  questionTitleSize?: ComponentSize | null;
+  questionDescriptionSize?: ComponentSize | null;
+}
+
+export type PageLayoutMode = "one_per_page" | "all_in_one" | "custom";
+
+export interface FormPageGroup {
+  id: string;
+  title: string;
+  questionIds: string[];
+}
+
+export interface PageLayoutConfig {
+  mode: PageLayoutMode;
+  pages: FormPageGroup[];
+}
+
 export interface FormTheme {
   preset: ThemePreset;
   backgroundColor: string;
@@ -60,6 +153,14 @@ export interface FormTheme {
   borderRadius: ThemeBorderRadius;
   backgroundGradient: ThemeGradient;
   backgroundImageUrl?: string | null;
+  layoutSpacing?: PageSpacing;
+  headingScale?: ComponentSize;
+  questionTitleSize?: ComponentSize;
+  questionDescriptionSize?: ComponentSize;
+  componentPreset?: ComponentPreset;
+  componentStyles?: Partial<Record<QuestionType, ComponentStyleConfig>>;
+  pageOverrides?: Record<string, PageStyleOverride>;
+  pageLayout?: PageLayoutConfig;
 }
 
 export interface WelcomeScreenConfig {
@@ -67,6 +168,36 @@ export interface WelcomeScreenConfig {
   heading?: string | null;
   description?: string | null;
   buttonText: string;
+  alignment?: PageAlignment;
+  spacing?: PageSpacing;
+}
+
+export type ThankYouCardWidth = "compact" | "medium" | "wide";
+export type ThankYouIconVariant = "checkmark" | "circle_check" | "none";
+
+export interface ThankYouCardConfig {
+  backgroundColor?: string | null;
+  backgroundOpacity?: number;
+  borderColor?: string | null;
+  borderWidth?: number;
+  borderRadius?: ThemeBorderRadius;
+  shadow?: ComponentShadow;
+  width?: ThankYouCardWidth;
+  padding?: PageSpacing;
+  iconVariant?: ThankYouIconVariant;
+  iconBackgroundColor?: string | null;
+  iconColor?: string | null;
+  iconSize?: ComponentSize;
+  headingFont?: ThemeFont | null;
+  headingSize?: ComponentSize | null;
+  headingColor?: string | null;
+  descriptionFont?: ThemeFont | null;
+  descriptionSize?: ComponentSize;
+  descriptionColor?: string | null;
+  buttonStyle?: ThemeButtonStyle | null;
+  buttonColor?: string | null;
+  buttonRadius?: ThemeBorderRadius | null;
+  buttonSize?: ComponentSize;
 }
 
 export interface ThankYouScreenConfig {
@@ -74,6 +205,11 @@ export interface ThankYouScreenConfig {
   heading: string;
   description?: string | null;
   buttonText: string;
+  showIcon?: boolean;
+  iconStyle?: ThankYouIconStyle;
+  alignment?: PageAlignment;
+  spacing?: PageSpacing;
+  card?: ThankYouCardConfig;
 }
 
 export type LogicOperator =

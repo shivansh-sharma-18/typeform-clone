@@ -1,13 +1,18 @@
 "use client";
 
-import { SlidersHorizontal } from "lucide-react";
+import { CheckCircle2, SlidersHorizontal, Sparkles } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
-import type { Question, RatingConfig } from "@/types/form";
+import type { BuilderSelectedPage, Question, RatingConfig } from "@/types/form";
 import { QUESTION_TYPE_META } from "./question-type-meta";
 import { RatingConfigEditor } from "./rating-config-editor";
 
 export interface QuestionSettingsSidebarProps {
+  selectedPage: BuilderSelectedPage | null;
+  welcomeEnabled: boolean;
+  thankYouEnabled: boolean;
+  onToggleWelcome: (enabled: boolean) => void;
+  onToggleThankYou: (enabled: boolean) => void;
   question: Question | null;
   questionNumber: number | null;
   formDescription: string;
@@ -20,6 +25,11 @@ export interface QuestionSettingsSidebarProps {
 }
 
 export function QuestionSettingsSidebar({
+  selectedPage,
+  welcomeEnabled,
+  thankYouEnabled,
+  onToggleWelcome,
+  onToggleThankYou,
   question,
   questionNumber,
   formDescription,
@@ -31,6 +41,8 @@ export function QuestionSettingsSidebar({
   className,
 }: QuestionSettingsSidebarProps) {
   const meta = question ? QUESTION_TYPE_META[question.type] : null;
+  const isSpecialPage =
+    selectedPage?.kind === "welcome" || selectedPage?.kind === "thank_you";
 
   return (
     <aside
@@ -44,15 +56,101 @@ export function QuestionSettingsSidebar({
         <h2 className="text-xs font-semibold uppercase tracking-wider text-secondary">
           Settings
         </h2>
-        {questionNumber !== null && (
-          <span className="text-xs text-secondary tabular-nums">
-            Question {questionNumber}
-          </span>
+        {selectedPage?.kind === "welcome" ? (
+          <span className="text-xs text-secondary">Welcome page</span>
+        ) : selectedPage?.kind === "thank_you" ? (
+          <span className="text-xs text-secondary">Thank You page</span>
+        ) : (
+          questionNumber !== null && (
+            <span className="text-xs text-secondary tabular-nums">
+              Question {questionNumber}
+            </span>
+          )
         )}
       </div>
 
       <div className="flex-1 space-y-5 overflow-y-auto p-4">
-        {question && meta ? (
+        {isSpecialPage ? (
+          <div className="space-y-4">
+            <div className="flex items-center gap-2 rounded-lg border border-border bg-background px-3 py-2 text-[13px] font-medium text-primary">
+              {selectedPage?.kind === "welcome" ? (
+                <>
+                  <Sparkles className="h-4 w-4 text-secondary" aria-hidden="true" />
+                  <span>Welcome screen</span>
+                </>
+              ) : (
+                <>
+                  <CheckCircle2
+                    className="h-4 w-4 text-secondary"
+                    aria-hidden="true"
+                  />
+                  <span>Thank You screen</span>
+                </>
+              )}
+            </div>
+
+            <div className="flex items-center justify-between gap-3 rounded-lg border border-border bg-background/50 px-3.5 py-3">
+              <div>
+                <p className="text-[13px] font-medium text-primary">
+                  Show {selectedPage?.kind === "welcome" ? "Welcome" : "Thank You"}{" "}
+                  screen
+                </p>
+                <p className="text-xs text-secondary">
+                  {selectedPage?.kind === "welcome"
+                    ? "Displayed before the first question"
+                    : "Displayed after form submission"}
+                </p>
+              </div>
+              <button
+                type="button"
+                role="switch"
+                aria-checked={
+                  selectedPage?.kind === "welcome"
+                    ? welcomeEnabled
+                    : thankYouEnabled
+                }
+                aria-label={
+                  selectedPage?.kind === "welcome"
+                    ? "Enable welcome screen"
+                    : "Enable thank-you screen"
+                }
+                onClick={() =>
+                  selectedPage?.kind === "welcome"
+                    ? onToggleWelcome(!welcomeEnabled)
+                    : onToggleThankYou(!thankYouEnabled)
+                }
+                className={cn(
+                  "relative inline-flex h-5 w-9 shrink-0 items-center rounded-full transition-colors cursor-pointer",
+                  (
+                    selectedPage?.kind === "welcome"
+                      ? welcomeEnabled
+                      : thankYouEnabled
+                  )
+                    ? "bg-primary"
+                    : "bg-border"
+                )}
+              >
+                <span
+                  className={cn(
+                    "inline-block h-3.5 w-3.5 rounded-full bg-surface transition-transform",
+                    (
+                      selectedPage?.kind === "welcome"
+                        ? welcomeEnabled
+                        : thankYouEnabled
+                    )
+                      ? "translate-x-4.5"
+                      : "translate-x-1"
+                  )}
+                />
+              </button>
+            </div>
+
+            <p className="text-xs leading-relaxed text-secondary">
+              Special pages are excluded from response analytics and CSV exports.
+              Customize visual layout in the Design tab.
+            </p>
+          </div>
+        ) : question && meta ? (
           <>
             {/* Question type summary */}
             <div className="space-y-1.5">

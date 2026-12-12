@@ -474,6 +474,45 @@ def duplicate_form(db: Session, form_id: str, owner_id: str) -> FormRead:
     cloned_logic = _remap_logic(
         source_settings.get("logic") or [], q_id_map, opt_id_map
     )
+    raw_theme = dict(source_settings.get("theme") or FormThemeSchema().model_dump())
+    page_id_map: dict[str, str] = {}
+    raw_page_layout = raw_theme.get("pageLayout")
+    if isinstance(raw_page_layout, dict) and isinstance(
+        raw_page_layout.get("pages"), list
+    ):
+        remapped_pages = []
+        for page in raw_page_layout["pages"]:
+            if not isinstance(page, dict):
+                continue
+            old_pid = str(page.get("id", ""))
+            new_pid = f"page-{uuid.uuid4().hex[:8]}"
+            if old_pid:
+                page_id_map[old_pid] = new_pid
+            remapped_qids = [
+                q_id_map.get(qid, qid)
+                for qid in (page.get("questionIds") or [])
+            ]
+            remapped_pages.append(
+                {
+                    **page,
+                    "id": new_pid,
+                    "questionIds": remapped_qids,
+                }
+            )
+        raw_theme["pageLayout"] = {
+            **raw_page_layout,
+            "pages": remapped_pages,
+        }
+
+    raw_page_overrides = raw_theme.get("pageOverrides")
+    if isinstance(raw_page_overrides, dict):
+        raw_theme["pageOverrides"] = {
+            page_id_map.get(page_key, q_id_map.get(page_key, page_key)): dict(
+                override
+            )
+            for page_key, override in raw_page_overrides.items()
+            if isinstance(override, dict)
+        }
 
     copy = FormModel(
         id=str(uuid.uuid4()),
@@ -484,7 +523,7 @@ def duplicate_form(db: Session, form_id: str, owner_id: str) -> FormRead:
         accent_color=source.accent_color,
         questions=cloned_questions,
         settings={
-            "theme": source_settings.get("theme") or FormThemeSchema().model_dump(),
+            "theme": raw_theme,
             "welcome_screen": source_settings.get("welcome_screen")
             or WelcomeScreenSchema().model_dump(),
             "thank_you_screen": source_settings.get("thank_you_screen")

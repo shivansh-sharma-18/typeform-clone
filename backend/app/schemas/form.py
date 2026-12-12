@@ -48,8 +48,122 @@ ThemeBorderRadius = Literal["none", "sm", "md", "lg", "full"]
 ThemeGradient = Literal[
     "none", "warm_sunset", "cool_mist", "midnight", "mint"
 ]
+ComponentPreset = Literal["classic", "glass", "outline", "minimal"]
+ComponentVariant = Literal[
+    "underline",
+    "filled",
+    "outline",
+    "glass",
+    "transparent",
+    "solid",
+    "minimal",
+    "pill",
+]
+RatingShape = Literal["square", "circle", "pill"]
+ComponentShadow = Literal["none", "sm", "md", "lg"]
+ComponentBlur = Literal["none", "sm", "md", "lg"]
+ComponentSize = Literal["sm", "md", "lg"]
+ComponentSpacing = Literal["compact", "comfortable", "spacious"]
+ComponentHoverStyle = Literal["subtle", "lift", "accent", "none"]
+ComponentFocusStyle = Literal["accent", "ring", "glow"]
+ComponentSelectedStyle = Literal["accent", "solid", "outline", "soft"]
 
 _HEX_COLOR_RE = re.compile(r"^#[0-9a-fA-F]{6}$")
+
+
+class ComponentStyleConfigSchema(BaseModel):
+    variant: ComponentVariant | None = None
+    shape: RatingShape | None = None
+    backgroundColor: str | None = None
+    backgroundOpacity: int | None = Field(default=None, ge=0, le=100)
+    borderColor: str | None = None
+    borderWidth: int | None = Field(default=None, ge=0, le=4)
+    borderRadius: ThemeBorderRadius | None = None
+    shadow: ComponentShadow | None = None
+    blur: ComponentBlur | None = None
+    textColor: str | None = None
+    placeholderColor: str | None = None
+    hoverStyle: ComponentHoverStyle | None = None
+    focusStyle: ComponentFocusStyle | None = None
+    selectedStyle: ComponentSelectedStyle | None = None
+    size: ComponentSize | None = None
+    spacing: ComponentSpacing | None = None
+
+    @field_validator(
+        "backgroundColor", "borderColor", "textColor", "placeholderColor", mode="after"
+    )
+    @classmethod
+    def validate_optional_hex_color(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        cleaned = value.strip()
+        if not cleaned:
+            return None
+        if not _HEX_COLOR_RE.match(cleaned):
+            raise ValueError("Color must be a 6-digit hex code like #262627.")
+        return cleaned.upper()
+
+
+PageSpacing = Literal["compact", "comfortable", "spacious"]
+PageAlignment = Literal["left", "center"]
+ThankYouIconStyle = Literal["check", "sparkles", "heart"]
+
+
+class PageStyleOverrideSchema(BaseModel):
+    backgroundColor: str | None = None
+    accentColor: str | None = None
+    textColor: str | None = None
+    fontFamily: ThemeFont | None = None
+    buttonStyle: ThemeButtonStyle | None = None
+    borderRadius: ThemeBorderRadius | None = None
+    backgroundGradient: ThemeGradient | None = None
+    backgroundImageUrl: str | None = None
+    layoutSpacing: PageSpacing | None = None
+    headingScale: ComponentSize | None = None
+    questionTitleSize: ComponentSize | None = None
+    questionDescriptionSize: ComponentSize | None = None
+
+    @field_validator("backgroundColor", "accentColor", "textColor", mode="after")
+    @classmethod
+    def validate_optional_hex_color(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        cleaned = value.strip()
+        if not cleaned:
+            return None
+        if not _HEX_COLOR_RE.match(cleaned):
+            raise ValueError("Color must be a 6-digit hex code like #262627.")
+        return cleaned.upper()
+
+    @field_validator("backgroundImageUrl", mode="after")
+    @classmethod
+    def validate_optional_image_url(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        cleaned = value.strip()
+        if not cleaned:
+            return None
+        if not (
+            cleaned.startswith("https://") or cleaned.startswith("http://")
+        ):
+            raise ValueError(
+                "Background image URL must start with https:// or http://."
+            )
+        return cleaned
+
+
+PageLayoutMode = Literal["one_per_page", "all_in_one", "custom"]
+
+
+class FormPageGroupSchema(BaseModel):
+    id: str = Field(..., min_length=1, max_length=64)
+    title: str = Field(default="Page", min_length=1, max_length=120)
+    questionIds: list[str] = Field(default_factory=list)
+
+
+class PageLayoutConfigSchema(BaseModel):
+    mode: PageLayoutMode = "one_per_page"
+    pages: list[FormPageGroupSchema] = Field(default_factory=list)
 
 
 class FormThemeSchema(BaseModel):
@@ -62,6 +176,18 @@ class FormThemeSchema(BaseModel):
     borderRadius: ThemeBorderRadius = "md"
     backgroundGradient: ThemeGradient = "none"
     backgroundImageUrl: str | None = None
+    layoutSpacing: PageSpacing = "comfortable"
+    headingScale: ComponentSize = "md"
+    questionTitleSize: ComponentSize = "md"
+    questionDescriptionSize: ComponentSize = "md"
+    componentPreset: ComponentPreset = "classic"
+    componentStyles: dict[QuestionType, ComponentStyleConfigSchema] = Field(
+        default_factory=dict
+    )
+    pageOverrides: dict[str, PageStyleOverrideSchema] = Field(
+        default_factory=dict
+    )
+    pageLayout: PageLayoutConfigSchema | None = None
 
     @field_validator("backgroundColor", "accentColor", "textColor", mode="after")
     @classmethod
@@ -93,6 +219,58 @@ class WelcomeScreenSchema(BaseModel):
     heading: str | None = Field(default=None, max_length=200)
     description: str | None = Field(default=None, max_length=500)
     buttonText: str = Field(default="Start", min_length=1, max_length=40)
+    alignment: PageAlignment = "left"
+    spacing: PageSpacing = "comfortable"
+
+
+ThankYouCardWidth = Literal["compact", "medium", "wide"]
+ThankYouIconVariant = Literal["checkmark", "circle_check", "none"]
+
+
+class ThankYouCardConfigSchema(BaseModel):
+    backgroundColor: str | None = None
+    backgroundOpacity: int | None = Field(default=None, ge=0, le=100)
+    borderColor: str | None = None
+    borderWidth: int | None = Field(default=None, ge=0, le=4)
+    borderRadius: ThemeBorderRadius | None = None
+    shadow: ComponentShadow | None = None
+    width: ThankYouCardWidth | None = None
+    padding: PageSpacing | None = None
+    iconVariant: ThankYouIconVariant | None = None
+    iconBackgroundColor: str | None = None
+    iconColor: str | None = None
+    iconSize: ComponentSize | None = None
+    headingFont: ThemeFont | None = None
+    headingSize: ComponentSize | None = None
+    headingColor: str | None = None
+    descriptionFont: ThemeFont | None = None
+    descriptionSize: ComponentSize | None = None
+    descriptionColor: str | None = None
+    buttonStyle: ThemeButtonStyle | None = None
+    buttonColor: str | None = None
+    buttonRadius: ThemeBorderRadius | None = None
+    buttonSize: ComponentSize | None = None
+
+    @field_validator(
+        "backgroundColor",
+        "borderColor",
+        "iconBackgroundColor",
+        "iconColor",
+        "headingColor",
+        "descriptionColor",
+        "buttonColor",
+        mode="after",
+    )
+    @classmethod
+    def validate_card_hex_color(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        cleaned = value.strip()
+        if not cleaned:
+            return None
+        if not _HEX_COLOR_RE.match(cleaned):
+            raise ValueError("Color must be a 6-digit hex code like #262627.")
+        return cleaned.upper()
 
 
 class ThankYouScreenSchema(BaseModel):
@@ -102,6 +280,11 @@ class ThankYouScreenSchema(BaseModel):
     buttonText: str = Field(
         default="Back to start", min_length=1, max_length=40
     )
+    showIcon: bool = True
+    iconStyle: ThankYouIconStyle = "check"
+    alignment: PageAlignment = "center"
+    spacing: PageSpacing = "comfortable"
+    card: ThankYouCardConfigSchema | None = None
 
 
 LogicOperator = Literal[

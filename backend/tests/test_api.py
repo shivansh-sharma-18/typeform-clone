@@ -1616,3 +1616,338 @@ def test_required_dependent_questions_respect_conditional_logic_and_published_ve
             json={"answers": [{"questionId": "q-own", "value": "No"}]},
         )
         assert res_still_published_v1.status_code == 201
+
+
+def test_component_design_settings_persist_validate_duplicate_and_publish(
+    db_session_factory,
+) -> None:
+    with (
+        _make_client(db_session_factory) as owner_client,
+        _make_client(db_session_factory) as public_client,
+    ):
+        headers, _ = _signup_and_headers(
+            owner_client, "Designer", "designer@example.com", "password123"
+        )
+        form = owner_client.post(
+            "/api/forms",
+            json={
+                "title": "Styled Form",
+                "status": "draft",
+                "questions": [
+                    {"id": "q1", "type": "short_text", "title": "Name", "required": True},
+                    {"id": "q2", "type": "rating", "title": "Score", "required": False},
+                ],
+                "theme": {
+                    "preset": "colorful",
+                    "backgroundColor": "#FFF7ED",
+                    "accentColor": "#EA580C",
+                    "textColor": "#292524",
+                    "componentPreset": "glass",
+                    "componentStyles": {
+                        "short_text": {
+                            "variant": "filled",
+                            "backgroundColor": "#FFFFFF",
+                            "backgroundOpacity": 80,
+                            "borderWidth": 2,
+                            "size": "lg",
+                        },
+                        "rating": {
+                            "variant": "outline",
+                            "shape": "circle",
+                            "spacing": "spacious",
+                            "selectedStyle": "solid",
+                        },
+                    },
+                },
+            },
+            headers=headers,
+        )
+        assert form.status_code == 201
+        form_data = form.json()
+        form_id = form_data["id"]
+        assert form_data["theme"]["componentPreset"] == "glass"
+        assert form_data["theme"]["componentStyles"]["short_text"]["variant"] == "filled"
+        assert form_data["theme"]["componentStyles"]["rating"]["shape"] == "circle"
+
+        # Invalid hex color or opacity > 100 should be rejected
+        bad_update = owner_client.put(
+            f"/api/forms/{form_id}",
+            json={
+                "theme": {
+                    **form_data["theme"],
+                    "componentStyles": {
+                        "short_text": {"backgroundOpacity": 150}
+                    },
+                }
+            },
+            headers=headers,
+        )
+        assert bad_update.status_code == 422
+
+        # Duplicate preserves component design settings
+        dup = owner_client.post(
+            f"/api/forms/{form_id}/duplicate", headers=headers
+        )
+        assert dup.status_code == 201
+        assert dup.json()["theme"]["componentPreset"] == "glass"
+        assert dup.json()["theme"]["componentStyles"]["rating"]["shape"] == "circle"
+
+        # Publish & verify public endpoint returns component design settings
+        owner_client.post(f"/api/forms/{form_id}/publish", headers=headers)
+        pub = public_client.get(f"/api/public/forms/{form_id}")
+        assert pub.status_code == 200
+        assert pub.json()["theme"]["componentPreset"] == "glass"
+        assert pub.json()["theme"]["componentStyles"]["short_text"]["size"] == "lg"
+
+
+def test_page_overrides_persist_remap_on_duplication_and_publish(
+    db_session_factory,
+) -> None:
+    with (
+        _make_client(db_session_factory) as owner_client,
+        _make_client(db_session_factory) as public_client,
+    ):
+        headers, _ = _signup_and_headers(
+            owner_client, "Scope Owner", "scope@example.com", "password123"
+        )
+        form = owner_client.post(
+            "/api/forms",
+            json={
+                "title": "Scoped Theme Form",
+                "status": "draft",
+                "questions": [
+                    {"id": "q-orig", "type": "short_text", "title": "Name", "required": True}
+                ],
+                "theme": {
+                    "preset": "minimal",
+                    "backgroundColor": "#F7F7F7",
+                    "accentColor": "#262627",
+                    "textColor": "#262627",
+                    "pageOverrides": {
+                        "welcome": {"backgroundColor": "#EEF2FF"},
+                        "q-orig": {"fontFamily": "serif", "layoutSpacing": "spacious"},
+                    },
+                },
+            },
+            headers=headers,
+        )
+        assert form.status_code == 201
+        form_id = form.json()["id"]
+        assert form.json()["theme"]["pageOverrides"]["q-orig"]["fontFamily"] == "serif"
+
+        # Duplicate remaps question ID in pageOverrides
+        dup = owner_client.post(f"/api/forms/{form_id}/duplicate", headers=headers)
+        assert dup.status_code == 201
+        dup_data = dup.json()
+        new_q_id = dup_data["questions"][0]["id"]
+        assert new_q_id != "q-orig"
+        assert dup_data["theme"]["pageOverrides"]["welcome"]["backgroundColor"] == "#EEF2FF"
+        assert dup_data["theme"]["pageOverrides"][new_q_id]["fontFamily"] == "serif"
+
+        # Publish & verify public snapshot preserves pageOverrides
+        owner_client.post(f"/api/forms/{form_id}/publish", headers=headers)
+        pub = public_client.get(f"/api/public/forms/{form_id}")
+        assert pub.status_code == 200
+        assert pub.json()["theme"]["pageOverrides"]["q-orig"]["layoutSpacing"] == "spacious"
+
+
+def test_thank_you_card_design_persists_validates_duplicates_and_publishes(
+    db_session_factory,
+) -> None:
+    with (
+        _make_client(db_session_factory) as owner_client,
+        _make_client(db_session_factory) as public_client,
+    ):
+        headers, _ = _signup_and_headers(
+            owner_client, "TY Designer", "tydesigner@example.com", "password123"
+        )
+        form = owner_client.post(
+            "/api/forms",
+            json={
+                "title": "TY Card Form",
+                "status": "draft",
+                "questions": [
+                    {"id": "q1", "type": "short_text", "title": "Name", "required": False}
+                ],
+                "thank_you_screen": {
+                    "enabled": True,
+                    "heading": "All done!",
+                    "description": "Thanks for sharing.",
+                    "buttonText": "Start over",
+                    "card": {
+                        "backgroundColor": "#18181B",
+                        "backgroundOpacity": 90,
+                        "borderColor": "#3F3F46",
+                        "borderWidth": 2,
+                        "borderRadius": "lg",
+                        "shadow": "md",
+                        "width": "wide",
+                        "padding": "spacious",
+                        "iconVariant": "checkmark",
+                        "iconColor": "#4ADE80",
+                        "headingColor": "#FAFAFA",
+                        "descriptionColor": "#A1A1AA",
+                        "buttonStyle": "outline",
+                        "buttonColor": "#4ADE80",
+                    },
+                },
+            },
+            headers=headers,
+        )
+        assert form.status_code == 201
+        form_id = form.json()["id"]
+        assert form.json()["thank_you_screen"]["card"]["width"] == "wide"
+        assert form.json()["thank_you_screen"]["card"]["iconVariant"] == "checkmark"
+
+        # Invalid hex color in card should be rejected
+        bad = owner_client.put(
+            f"/api/forms/{form_id}",
+            json={
+                "thank_you_screen": {
+                    "enabled": True,
+                    "heading": "All done!",
+                    "buttonText": "Start over",
+                    "card": {"backgroundColor": "not-a-color"},
+                }
+            },
+            headers=headers,
+        )
+        assert bad.status_code == 422
+
+        # Duplicate preserves thank_you_screen.card
+        dup = owner_client.post(f"/api/forms/{form_id}/duplicate", headers=headers)
+        assert dup.status_code == 201
+        assert dup.json()["thank_you_screen"]["card"]["buttonStyle"] == "outline"
+
+        # Publish & verify public endpoint returns thank_you_screen.card
+        owner_client.post(f"/api/forms/{form_id}/publish", headers=headers)
+        pub = public_client.get(f"/api/public/forms/{form_id}")
+        assert pub.status_code == 200
+        assert pub.json()["thank_you_screen"]["card"]["backgroundOpacity"] == 90
+        assert pub.json()["thank_you_screen"]["card"]["headingColor"] == "#FAFAFA"
+
+
+def test_page_layout_persists_duplicates_publishes_and_validates_multi_page_responses(
+    db_session_factory,
+):
+    with (
+        _make_client(db_session_factory) as owner_client,
+        _make_client(db_session_factory) as public_client,
+    ):
+        headers, _ = _signup_and_headers(
+            owner_client, "Layout Owner", "layout@example.com", "password123"
+        )
+
+        # 1. Create a form with custom page grouping + pageOverrides + conditional logic
+        created = owner_client.post(
+            "/api/forms",
+            json={
+                "title": "Multi-page Survey",
+                "status": "draft",
+                "questions": [
+                    {
+                        "id": "q1",
+                        "type": "yes_no",
+                        "title": "Have feedback?",
+                        "required": True,
+                    },
+                    {
+                        "id": "q2",
+                        "type": "short_text",
+                        "title": "Share feedback",
+                        "required": True,
+                    },
+                    {
+                        "id": "q3",
+                        "type": "email",
+                        "title": "Contact email",
+                        "required": False,
+                    },
+                ],
+                "logic": [
+                    {
+                        "id": "rule-1",
+                        "targetQuestionId": "q2",
+                        "action": "show",
+                        "combinator": "AND",
+                        "conditions": [
+                            {
+                                "id": "cond-1",
+                                "sourceQuestionId": "q1",
+                                "operator": "equals",
+                                "value": "Yes",
+                            }
+                        ],
+                    }
+                ],
+                "theme": {
+                    "preset": "minimal",
+                    "pageLayout": {
+                        "mode": "custom",
+                        "pages": [
+                            {
+                                "id": "page-intro",
+                                "title": "Intro",
+                                "questionIds": ["q1", "q2"],
+                            },
+                            {
+                                "id": "page-contact",
+                                "title": "Contact",
+                                "questionIds": ["q3"],
+                            },
+                        ],
+                    },
+                    "pageOverrides": {
+                        "page-intro": {"backgroundColor": "#F0F9FF"},
+                    },
+                },
+            },
+            headers=headers,
+        )
+        assert created.status_code == 201
+        form_data = created.json()
+        form_id = form_data["id"]
+        assert form_data["theme"]["pageLayout"]["mode"] == "custom"
+        assert len(form_data["theme"]["pageLayout"]["pages"]) == 2
+        assert (
+            form_data["theme"]["pageOverrides"]["page-intro"]["backgroundColor"]
+            == "#F0F9FF"
+        )
+
+        # 2. Duplicate remaps both question IDs and page IDs & pageOverrides keys
+        dup = owner_client.post(f"/api/forms/{form_id}/duplicate", headers=headers)
+        assert dup.status_code == 201
+        dup_data = dup.json()
+        dup_q_ids = [q["id"] for q in dup_data["questions"]]
+        dup_pages = dup_data["theme"]["pageLayout"]["pages"]
+        assert len(dup_pages) == 2
+        assert dup_pages[0]["id"] != "page-intro"
+        assert dup_pages[0]["questionIds"] == dup_q_ids[:2]
+        assert dup_pages[1]["questionIds"] == dup_q_ids[2:]
+        assert dup_pages[0]["id"] in dup_data["theme"]["pageOverrides"]
+        assert "page-intro" not in dup_data["theme"]["pageOverrides"]
+
+        # 3. Publish original form & verify public endpoint returns pageLayout
+        pub_resp = owner_client.post(
+            f"/api/forms/{form_id}/publish", headers=headers
+        )
+        assert pub_resp.status_code == 200
+        pub_form = public_client.get(f"/api/public/forms/{form_id}").json()
+        assert pub_form["theme"]["pageLayout"]["mode"] == "custom"
+        assert pub_form["theme"]["pageLayout"]["pages"][0]["questionIds"] == [
+            "q1",
+            "q2",
+        ]
+
+        # 4. Submitting "No" for q1 skips hidden required q2 cleanly
+        sub = public_client.post(
+            f"/api/forms/{form_id}/responses",
+            json={
+                "answers": [
+                    {"questionId": "q1", "value": "No"},
+                    {"questionId": "q3", "value": "user@example.com"},
+                ]
+            },
+        )
+        assert sub.status_code == 201
+        assert len(sub.json()["answers"]) == 2

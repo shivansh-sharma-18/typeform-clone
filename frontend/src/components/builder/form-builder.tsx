@@ -25,12 +25,23 @@ import {
   DEFAULT_WELCOME_SCREEN,
   THEME_PRESETS,
 } from "@/lib/form-theme";
+import {
+  deleteCustomPageSafe,
+  flattenQuestionsToCustomPages,
+  getPageLayoutMode,
+  initializeCustomPages,
+  moveQuestionBetweenPages,
+  reorderPagesList,
+} from "@/lib/page-layout";
 import { cn } from "@/lib/utils";
 import type {
+  BuilderSelectedPage,
+  FormPageGroup,
   FormStatus,
   FormSummary,
   FormTheme,
   LogicRule,
+  PageLayoutMode,
   Question,
   QuestionOption,
   QuestionType,
@@ -97,8 +108,10 @@ export function FormBuilder({ initialForm }: FormBuilderProps) {
     useState(false);
   const [activeSection, setActiveSection] =
     useState<BuilderSection>("questions");
-  const [selectedQuestionId, setSelectedQuestionId] = useState<string | null>(
-    initialForm.questions[0]?.id ?? null
+  const [selectedPage, setSelectedPage] = useState<BuilderSelectedPage>(() =>
+    initialForm.questions[0]?.id
+      ? { kind: "question", questionId: initialForm.questions[0].id }
+      : { kind: "welcome" }
   );
 
   const [saveStatus, setSaveStatus] = useState<SaveStatus>("saved");
@@ -239,11 +252,20 @@ export function FormBuilder({ initialForm }: FormBuilderProps) {
   );
 
   const reconcileSelection = useCallback((nextQuestions: Question[]) => {
-    setSelectedQuestionId((prevId) => {
-      if (prevId && nextQuestions.some((q) => q.id === prevId)) {
-        return prevId;
+    setSelectedPage((prev) => {
+      if (
+        prev.kind === "welcome" ||
+        prev.kind === "thank_you" ||
+        prev.kind === "page"
+      ) {
+        return prev;
       }
-      return nextQuestions[0]?.id ?? null;
+      if (nextQuestions.some((q) => q.id === prev.questionId)) {
+        return prev;
+      }
+      return nextQuestions[0]?.id
+        ? { kind: "question", questionId: nextQuestions[0].id }
+        : { kind: "welcome" };
     });
   }, []);
 
@@ -372,9 +394,9 @@ export function FormBuilder({ initialForm }: FormBuilderProps) {
   const questions = draftSnapshot.questions;
 
   const selectedIndex = useMemo(() => {
-    if (!selectedQuestionId) return -1;
-    return questions.findIndex((q) => q.id === selectedQuestionId);
-  }, [questions, selectedQuestionId]);
+    if (selectedPage.kind !== "question") return -1;
+    return questions.findIndex((q) => q.id === selectedPage.questionId);
+  }, [questions, selectedPage]);
 
   const selectedQuestion =
     selectedIndex >= 0 ? questions[selectedIndex] : null;
@@ -387,11 +409,53 @@ export function FormBuilder({ initialForm }: FormBuilderProps) {
 
   function handleAddQuestion(type: QuestionType) {
     const newQuestion = createQuestionFromType(type);
-    applyStructuralChange((prev) => ({
-      ...prev,
-      questions: [...prev.questions, newQuestion],
-    }));
-    setSelectedQuestionId(newQuestion.id);
+    applyStructuralChange((prev) => {
+      const mode = getPageLayoutMode(prev.theme.pageLayout);
+      if (mode !== "custom") {
+        return {
+          ...prev,
+          questions: [...prev.questions, newQuestion],
+        };
+      }
+
+      const existingPages =
+        prev.theme.pageLayout?.pages && prev.theme.pageLayout.pages.length > 0
+          ? prev.theme.pageLayout.pages
+          : initializeCustomPages(prev.questions);
+
+      let targetIdx = existingPages.length - 1;
+      if (selectedPage.kind === "page") {
+        const found = existingPages.findIndex(
+          (p) => p.id === selectedPage.pageId
+        );
+        if (found >= 0) targetIdx = found;
+      } else if (selectedPage.kind === "question") {
+        const found = existingPages.findIndex((p) =>
+          p.questionIds.includes(selectedPage.questionId)
+        );
+        if (found >= 0) targetIdx = found;
+      }
+
+      const nextPages = existingPages.map((p, idx) =>
+        idx === targetIdx
+          ? { ...p, questionIds: [...p.questionIds, newQuestion.id] }
+          : p
+      );
+      const allQuestions = [...prev.questions, newQuestion];
+      return {
+        ...prev,
+        questions: flattenQuestionsToCustomPages(allQuestions, nextPages),
+        theme: {
+          ...prev.theme,
+          pageLayout: {
+            ...prev.theme.pageLayout,
+            mode: "custom",
+            pages: nextPages,
+          },
+        },
+      };
+    });
+    setSelectedPage({ kind: "question", questionId: newQuestion.id });
     setIsAddModalOpen(false);
     toast.success(`Added ${QUESTION_TYPE_META[type].label} question`);
   }
@@ -406,9 +470,35 @@ export function FormBuilder({ initialForm }: FormBuilderProps) {
       if (idx === -1) return prev;
       const nextQuestions = [...prev.questions];
       nextQuestions.splice(idx + 1, 0, copy);
+
+      if (
+        getPageLayoutMode(prev.theme.pageLayout) === "custom" &&
+        prev.theme.pageLayout?.pages
+      ) {
+        const nextPages = prev.theme.pageLayout.pages.map((p) => {
+          const qIdx = p.questionIds.indexOf(questionId);
+          if (qIdx === -1) return p;
+          const nextIds = [...p.questionIds];
+          nextIds.splice(qIdx + 1, 0, copy.id);
+          return { ...p, questionIds: nextIds };
+        });
+        return {
+          ...prev,
+          questions: flattenQuestionsToCustomPages(nextQuestions, nextPages),
+          theme: {
+            ...prev.theme,
+            pageLayout: {
+              ...prev.theme.pageLayout,
+              mode: "custom",
+              pages: nextPages,
+            },
+          },
+        };
+      }
+
       return { ...prev, questions: nextQuestions };
     });
-    setSelectedQuestionId(copy.id);
+    setSelectedPage({ kind: "question", questionId: copy.id });
     toast.success("Question duplicated");
   }
 
@@ -420,18 +510,45 @@ export function FormBuilder({ initialForm }: FormBuilderProps) {
     }
 
     const nextQuestions = questions.filter((q) => q.id !== questionId);
-    applyStructuralChange((prev) => ({
-      ...prev,
-      questions: prev.questions.filter((q) => q.id !== questionId),
-    }));
+    applyStructuralChange((prev) => {
+      const remaining = prev.questions.filter((q) => q.id !== questionId);
+      if (prev.theme.pageLayout?.pages) {
+        const nextPages = prev.theme.pageLayout.pages.map((p) => ({
+          ...p,
+          questionIds: p.questionIds.filter((id) => id !== questionId),
+        }));
+        return {
+          ...prev,
+          questions: remaining,
+          theme: {
+            ...prev.theme,
+            pageLayout: {
+              ...prev.theme.pageLayout,
+              mode: getPageLayoutMode(prev.theme.pageLayout),
+              pages: nextPages,
+            },
+          },
+        };
+      }
+      return {
+        ...prev,
+        questions: remaining,
+      };
+    });
     setQuestionToDelete(null);
 
-    if (selectedQuestionId === questionId) {
+    if (
+      selectedPage.kind === "question" &&
+      selectedPage.questionId === questionId
+    ) {
       if (nextQuestions.length === 0) {
-        setSelectedQuestionId(null);
+        setSelectedPage({ kind: "welcome" });
       } else {
         const neighborIndex = Math.min(deletedIndex, nextQuestions.length - 1);
-        setSelectedQuestionId(nextQuestions[neighborIndex].id);
+        setSelectedPage({
+          kind: "question",
+          questionId: nextQuestions[neighborIndex].id,
+        });
       }
     }
 
@@ -453,7 +570,215 @@ export function FormBuilder({ initialForm }: FormBuilderProps) {
       const nextQuestions = [...prev.questions];
       const [moved] = nextQuestions.splice(fromIndex, 1);
       nextQuestions.splice(toIndex, 0, moved);
+
+      if (
+        getPageLayoutMode(prev.theme.pageLayout) === "custom" &&
+        prev.theme.pageLayout?.pages
+      ) {
+        const orderedIds = nextQuestions.map((q) => q.id);
+        const nextPages = prev.theme.pageLayout.pages.map((p) => {
+          const memberSet = new Set(p.questionIds);
+          return {
+            ...p,
+            questionIds: orderedIds.filter((id) => memberSet.has(id)),
+          };
+        });
+        return {
+          ...prev,
+          questions: flattenQuestionsToCustomPages(nextQuestions, nextPages),
+          theme: {
+            ...prev.theme,
+            pageLayout: {
+              ...prev.theme.pageLayout,
+              mode: "custom",
+              pages: nextPages,
+            },
+          },
+        };
+      }
+
       return { ...prev, questions: nextQuestions };
+    });
+  }
+
+  function handleChangeLayoutMode(mode: PageLayoutMode) {
+    applyStructuralChange((prev) => {
+      let nextPages: FormPageGroup[] = prev.theme.pageLayout?.pages ?? [];
+      if (mode === "custom") {
+        if (!nextPages || nextPages.length === 0) {
+          nextPages = initializeCustomPages(prev.questions);
+        } else {
+          // Ensure any questions not assigned to a page are appended to the last page
+          const assigned = new Set(nextPages.flatMap((p) => p.questionIds));
+          const unassigned = prev.questions
+            .filter((q) => !assigned.has(q.id))
+            .map((q) => q.id);
+          if (unassigned.length > 0) {
+            nextPages = nextPages.map((p, idx) =>
+              idx === nextPages!.length - 1
+                ? { ...p, questionIds: [...p.questionIds, ...unassigned] }
+                : p
+            );
+          }
+        }
+      }
+
+      return {
+        ...prev,
+        questions:
+          mode === "custom" && nextPages
+            ? flattenQuestionsToCustomPages(prev.questions, nextPages)
+            : prev.questions,
+        theme: {
+          ...prev.theme,
+          pageLayout: {
+            ...prev.theme.pageLayout,
+            mode,
+            pages: nextPages,
+          },
+        },
+      };
+    });
+
+    if (mode === "one_per_page" && selectedPage.kind === "page") {
+      setSelectedPage(
+        questions[0]
+          ? { kind: "question", questionId: questions[0].id }
+          : { kind: "welcome" }
+      );
+    }
+  }
+
+  function handleAddCustomPage() {
+    const existingCount = draftSnapshot.theme.pageLayout?.pages?.length ?? 0;
+    const newPage: FormPageGroup = {
+      id: `page-${crypto.randomUUID().slice(0, 8)}`,
+      title: `Page ${existingCount + 1}`,
+      questionIds: [],
+    };
+
+    applyStructuralChange((prev) => {
+      const existing =
+        prev.theme.pageLayout?.pages && prev.theme.pageLayout.pages.length > 0
+          ? prev.theme.pageLayout.pages
+          : initializeCustomPages(prev.questions);
+      const nextPages = [...existing, newPage];
+      return {
+        ...prev,
+        theme: {
+          ...prev.theme,
+          pageLayout: {
+            ...prev.theme.pageLayout,
+            mode: "custom",
+            pages: nextPages,
+          },
+        },
+      };
+    });
+
+    setSelectedPage({ kind: "page", pageId: newPage.id });
+    toast.success(`Added ${newPage.title}`);
+  }
+
+  function handleRenameCustomPage(pageId: string, title: string) {
+    applyTextChange((prev) => {
+      const pages = prev.theme.pageLayout?.pages ?? [];
+      return {
+        ...prev,
+        theme: {
+          ...prev.theme,
+          pageLayout: {
+            ...prev.theme.pageLayout,
+            mode: "custom",
+            pages: pages.map((p) =>
+              p.id === pageId ? { ...p, title: title || "Untitled page" } : p
+            ),
+          },
+        },
+      };
+    });
+  }
+
+  function handleDeleteCustomPage(pageId: string) {
+    const currentPages = draftSnapshot.theme.pageLayout?.pages ?? [];
+    if (currentPages.length <= 1) return;
+
+    const nextPagesPreview = deleteCustomPageSafe(currentPages, pageId);
+
+    applyStructuralChange((prev) => {
+      const pages = prev.theme.pageLayout?.pages ?? [];
+      const nextPages = deleteCustomPageSafe(pages, pageId);
+      return {
+        ...prev,
+        questions: flattenQuestionsToCustomPages(prev.questions, nextPages),
+        theme: {
+          ...prev.theme,
+          pageLayout: {
+            ...prev.theme.pageLayout,
+            mode: "custom",
+            pages: nextPages,
+          },
+        },
+      };
+    });
+
+    if (selectedPage.kind === "page" && selectedPage.pageId === pageId) {
+      setSelectedPage(
+        nextPagesPreview[0]
+          ? { kind: "page", pageId: nextPagesPreview[0].id }
+          : { kind: "welcome" }
+      );
+    }
+    toast.success("Page deleted (questions preserved)");
+  }
+
+  function handleReorderCustomPages(fromIndex: number, toIndex: number) {
+    applyStructuralChange((prev) => {
+      const pages = prev.theme.pageLayout?.pages ?? [];
+      const nextPages = reorderPagesList(pages, fromIndex, toIndex);
+      return {
+        ...prev,
+        questions: flattenQuestionsToCustomPages(prev.questions, nextPages),
+        theme: {
+          ...prev.theme,
+          pageLayout: {
+            ...prev.theme.pageLayout,
+            mode: "custom",
+            pages: nextPages,
+          },
+        },
+      };
+    });
+  }
+
+  function handleMoveQuestionToPage(
+    questionId: string,
+    targetPageId: string,
+    targetIndex?: number
+  ) {
+    applyStructuralChange((prev) => {
+      const pages =
+        prev.theme.pageLayout?.pages && prev.theme.pageLayout.pages.length > 0
+          ? prev.theme.pageLayout.pages
+          : initializeCustomPages(prev.questions);
+      const nextPages = moveQuestionBetweenPages(
+        pages,
+        questionId,
+        targetPageId,
+        targetIndex
+      );
+      return {
+        ...prev,
+        questions: flattenQuestionsToCustomPages(prev.questions, nextPages),
+        theme: {
+          ...prev.theme,
+          pageLayout: {
+            ...prev.theme.pageLayout,
+            mode: "custom",
+            pages: nextPages,
+          },
+        },
+      };
     });
   }
 
@@ -583,13 +908,25 @@ export function FormBuilder({ initialForm }: FormBuilderProps) {
       {activeSection === "design" ? (
         <ThemeEditor
           formTitle={draftSnapshot.title}
+          questions={questions}
+          selectedPage={selectedPage}
+          onSelectPage={setSelectedPage}
           theme={draftSnapshot.theme}
           welcomeScreen={draftSnapshot.welcomeScreen}
           thankYouScreen={draftSnapshot.thankYouScreen}
           onSelectPreset={(preset: ThemePreset) =>
             applyStructuralChange((prev) => ({
               ...prev,
-              theme: { ...THEME_PRESETS[preset] },
+              theme: {
+                ...THEME_PRESETS[preset],
+                layoutSpacing: prev.theme.layoutSpacing,
+                headingScale: prev.theme.headingScale,
+                questionTitleSize: prev.theme.questionTitleSize,
+                questionDescriptionSize: prev.theme.questionDescriptionSize,
+                componentPreset: prev.theme.componentPreset,
+                componentStyles: prev.theme.componentStyles,
+                pageOverrides: prev.theme.pageOverrides,
+              },
             }))
           }
           onThemeChange={(nextTheme: FormTheme) =>
@@ -598,22 +935,10 @@ export function FormBuilder({ initialForm }: FormBuilderProps) {
           onWelcomeChange={(nextWelcome: WelcomeScreenConfig) =>
             applyTextChange((prev) => ({ ...prev, welcomeScreen: nextWelcome }))
           }
-          onWelcomeToggle={(enabled: boolean) =>
-            applyStructuralChange((prev) => ({
-              ...prev,
-              welcomeScreen: { ...prev.welcomeScreen, enabled },
-            }))
-          }
           onThankYouChange={(nextThankYou: ThankYouScreenConfig) =>
             applyTextChange((prev) => ({
               ...prev,
               thankYouScreen: nextThankYou,
-            }))
-          }
-          onThankYouToggle={(enabled: boolean) =>
-            applyStructuralChange((prev) => ({
-              ...prev,
-              thankYouScreen: { ...prev.thankYouScreen, enabled },
             }))
           }
         />
@@ -684,21 +1009,79 @@ export function FormBuilder({ initialForm }: FormBuilderProps) {
           <div className="flex flex-1 flex-col lg:min-h-0 lg:flex-row">
             <QuestionListSidebar
               questions={questions}
-              selectedQuestionId={selectedQuestionId}
-              onSelectQuestion={(id) => {
-                setSelectedQuestionId(id);
+              pageLayout={draftSnapshot.theme.pageLayout}
+              selectedPage={selectedPage}
+              welcomeEnabled={draftSnapshot.welcomeScreen.enabled}
+              welcomeTitle={
+                draftSnapshot.welcomeScreen.heading || draftSnapshot.title
+              }
+              thankYouEnabled={draftSnapshot.thankYouScreen.enabled}
+              thankYouTitle={draftSnapshot.thankYouScreen.heading}
+              onSelectPage={(page) => {
+                setSelectedPage(page);
                 setIsMobileOutlineOpen(false);
               }}
+              onToggleWelcome={(enabled) =>
+                applyStructuralChange((prev) => ({
+                  ...prev,
+                  welcomeScreen: { ...prev.welcomeScreen, enabled },
+                }))
+              }
+              onToggleThankYou={(enabled) =>
+                applyStructuralChange((prev) => ({
+                  ...prev,
+                  thankYouScreen: { ...prev.thankYouScreen, enabled },
+                }))
+              }
               onOpenAddModal={() => setIsAddModalOpen(true)}
               onDuplicateQuestion={handleDuplicateQuestion}
               onRequestDeleteQuestion={setQuestionToDelete}
               onReorderQuestions={handleReorderQuestions}
+              onChangeLayoutMode={handleChangeLayoutMode}
+              onAddCustomPage={handleAddCustomPage}
+              onRenameCustomPage={handleRenameCustomPage}
+              onDeleteCustomPage={handleDeleteCustomPage}
+              onReorderCustomPages={handleReorderCustomPages}
+              onMoveQuestionToPage={handleMoveQuestionToPage}
               className={isMobileOutlineOpen ? "flex" : "hidden lg:flex"}
             />
 
             <QuestionEditor
+              selectedPage={selectedPage}
+              formTitle={draftSnapshot.title}
+              theme={draftSnapshot.theme}
+              welcomeScreen={draftSnapshot.welcomeScreen}
+              thankYouScreen={draftSnapshot.thankYouScreen}
+              questions={questions}
               question={selectedQuestion}
               questionNumber={selectedIndex >= 0 ? selectedIndex + 1 : null}
+              onSelectQuestion={(id) =>
+                setSelectedPage({ kind: "question", questionId: id })
+              }
+              onWelcomeChange={(nextWelcome) =>
+                applyTextChange((prev) => ({
+                  ...prev,
+                  welcomeScreen: nextWelcome,
+                }))
+              }
+              onWelcomeToggle={(enabled) =>
+                applyStructuralChange((prev) => ({
+                  ...prev,
+                  welcomeScreen: { ...prev.welcomeScreen, enabled },
+                }))
+              }
+              onThankYouChange={(nextThankYou) =>
+                applyTextChange((prev) => ({
+                  ...prev,
+                  thankYouScreen: nextThankYou,
+                }))
+              }
+              onThankYouToggle={(enabled) =>
+                applyStructuralChange((prev) => ({
+                  ...prev,
+                  thankYouScreen: { ...prev.thankYouScreen, enabled },
+                }))
+              }
               onTitleChange={(id, nextTitle) =>
                 updateQuestionText(id, (q) => ({ ...q, title: nextTitle }))
               }
@@ -725,6 +1108,21 @@ export function FormBuilder({ initialForm }: FormBuilderProps) {
             />
 
             <QuestionSettingsSidebar
+              selectedPage={selectedPage}
+              welcomeEnabled={draftSnapshot.welcomeScreen.enabled}
+              thankYouEnabled={draftSnapshot.thankYouScreen.enabled}
+              onToggleWelcome={(enabled) =>
+                applyStructuralChange((prev) => ({
+                  ...prev,
+                  welcomeScreen: { ...prev.welcomeScreen, enabled },
+                }))
+              }
+              onToggleThankYou={(enabled) =>
+                applyStructuralChange((prev) => ({
+                  ...prev,
+                  thankYouScreen: { ...prev.thankYouScreen, enabled },
+                }))
+              }
               question={selectedQuestion}
               questionNumber={selectedIndex >= 0 ? selectedIndex + 1 : null}
               formDescription={draftSnapshot.description}

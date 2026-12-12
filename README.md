@@ -1,34 +1,41 @@
 # Typeform Clone
 
-A full-stack conversational form builder, public respondent experience, and analytics platform inspired by Typeform. Built with a **Vercel-hosted Next.js (TypeScript) frontend**, a **Render-hosted FastAPI (Python) backend**, and **SQLite (SQLAlchemy)**.
+A full-stack, Typeform-inspired form builder, public respondent experience, and analytics platform. Built with **Next.js (TypeScript)**, **FastAPI (Python)**, and **SQLite (SQLAlchemy)**.
 
 ---
 
 ## Live Demo
 
-Evaluators can access the deployed application directly in any modern browser—no local cloning, setup, or terminal commands are required.
-
 | Resource | URL |
 | --- | --- |
-| **Live Application URL** | `https://<your-vercel-app>.vercel.app` *(placeholder — replace after deployment)* |
-| **Backend Health URL** | `https://<your-render-service>.onrender.com/health` *(placeholder — replace after deployment)* |
-| **GitHub Repository** | `https://github.com/<your-username>/<your-repo>` *(placeholder — replace with repository URL)* |
-| **Example Public Form URL** | `https://<your-vercel-app>.vercel.app/forms/<published-form-id>` *(placeholder — replace after publishing a form)* |
+| **Live Application** | `https://<your-vercel-app>.vercel.app` *(placeholder)* |
+| **Backend Health Check** | `https://<your-render-service>.onrender.com/health` *(placeholder)* |
+| **Example Public Form** | `https://<your-vercel-app>.vercel.app/forms/<published-form-id>` *(placeholder)* |
 
-### User Journeys
-- **Creator Journey:** Sign up at `/signup` → create and customize a form in the builder → publish the form → copy and share the public form link (and inspect analytics/CSV exports in Results).
-- **Respondent Journey:** Open the public `/forms/[id]` link (no login required) → answer questions one at a time with conditional logic → submit without authentication.
+### Core User Journeys
+- **Form Creator:** Sign up (`/signup`) → build and customize a form (`/forms/[id]/edit`) → publish and copy the shareable link → inspect performance, question summaries, and CSV exports (`/forms/[id]/results`).
+- **Respondent:** Open a published `/forms/[id]` link (no authentication required) → step through questions one at a time with conditional branching → submit responses.
+
+---
+
+## Screenshots
+
+> Add screenshots here once captured from a running instance:
+> - Workspace Dashboard (`docs/screenshots/dashboard.png`)
+> - Form Builder & Design Studio (`docs/screenshots/builder.png`)
+> - Public Respondent Flow (`docs/screenshots/respondent.png`)
+> - Results & Analytics (`docs/screenshots/results.png`)
 
 ---
 
 ## Key Features
 
-- **Authentication & Private Workspaces:** Email/password signup and login with bcrypt password hashing, HTTP-only session cookies (`tf_session`), CSRF token protection (`X-CSRF-Token`), owner-scoped form isolation, and account settings with password change (invalidating prior sessions) and sign out.
-- **Workspace Dashboard:** Searchable form list with status filtering (`All`, `Published`, `Drafts`), create, rename, duplicate (remapping question, option, and logic IDs), delete confirmation, and public share link copy.
+- **Authentication & Private Workspaces:** Email/password signup and login with `bcrypt` password hashing, HTTP-only session cookies (`tf_session`), CSRF protection (`X-CSRF-Token`), owner-scoped authorization, and account settings with password change (invalidating prior sessions) and sign out.
+- **Workspace Dashboard:** Searchable form list with status filtering (`All`, `Published`, `Drafts`), create, rename, duplicate (remapping question, option, and logic IDs), delete confirmation, and share link copy.
 - **Three-Panel Form Builder:**
-  - Supports **8 question types**: Short Text, Long Text, Multiple Choice, Dropdown, Email, Number, Yes/No, and Rating (configurable min/max/labels).
+  - **Questions Tab:** First-class **Welcome screen** (start) and **Thank You screen** (end) page entries with independent enable/disable toggles that preserve configuration, plus **8 question types**: Short Text, Long Text, Multiple Choice, Dropdown, Email, Number, Yes/No, and Rating (configurable min/max/labels).
   - Drag-and-drop question ordering, duplicate/delete with confirmation, debounced autosave with sequence protection, unsaved-change navigation guards, and **Undo/Redo** history (`Cmd/Ctrl+Z`, `Cmd/Ctrl+Shift+Z`, `Ctrl+Y`).
-  - **Themes & Customization:** 5 presets (`minimal`, `light`, `dark`, `professional`, `colorful`), custom colors, fonts, button styles, border radius, gradients/background images, and toggleable Welcome & Thank-You screens.
+  - **Design Studio:** Separated **Global Design** (presets, colors, typography, layout spacing, gradients, background image) and **Current Page Design** (Welcome/Thank-You layout & icons, component presets `Classic` / `Glass` / `Outline` / `Minimal`, and per-question-type overrides across all 8 types) with a single-page live preview synced to the selected page.
   - **Visual Conditional Logic Editor:** Rule builder supporting `show`, `hide`, and `jump_to` actions with `AND`/`OR` combinators and cycle/reference validation.
 - **Publishing & Immutable Versions:** Explicit lifecycle (`Draft`, `Published`, `Changes pending`, `Unpublished`). Publishing creates an immutable `FormVersionModel` snapshot; subsequent draft edits do not alter the live respondent form until republished.
 - **Public Respondent Experience (`/forms/[id]`):** No login required for published forms. One-question-at-a-time conversational flow, keyboard navigation, conditional branching, required validation only on visible/reachable questions, idempotency protection, and deduplicated view/start event tracking.
@@ -65,7 +72,7 @@ flowchart LR
 
 ---
 
-## Project Directory Structure
+## Project Structure
 
 ```text
 typeform-clone/
@@ -77,18 +84,10 @@ typeform-clone/
 │   ├── app/
 │   │   ├── database.py               # SQLAlchemy engine, foreign keys pragma, init_db()
 │   │   ├── main.py                   # FastAPI app, CORS, security headers, 1 MB limit, /health
-│   │   ├── seed.py                   # Idempotent sample data seeder
-│   │   ├── models/
-│   │   │   ├── user.py               # UserModel (users)
-│   │   │   ├── session.py            # SessionModel (sessions)
-│   │   │   ├── form.py               # FormModel (forms)
-│   │   │   ├── form_version.py       # FormVersionModel (form_versions) & FormEventDedupModel
-│   │   │   └── response.py           # ResponseModel (responses)
-│   │   ├── routers/
-│   │   │   ├── auth.py               # /api/auth/*
-│   │   │   ├── forms.py              # /api/forms/* and /api/public/forms/*
-│   │   │   └── responses.py          # /api/forms/{id}/responses* and /api/responses/*
-│   │   ├── schemas/                  # Pydantic v2 request/response models
+│   │   ├── seed.py                   # Idempotent local sample data seeder
+│   │   ├── models/                   # user.py, session.py, form.py, form_version.py, response.py
+│   │   ├── schemas/                  # Pydantic v2 request/response schemas
+│   │   ├── routers/                  # auth.py, forms.py, responses.py
 │   │   └── services/                 # auth_service, form_service, logic_service, response_service, rate_limit
 │   └── tests/
 │       └── test_api.py               # End-to-end API & security test suite
@@ -106,13 +105,14 @@ typeform-clone/
         │   ├── login/page.tsx        # Login (/login)
         │   ├── signup/page.tsx       # Signup (/signup)
         │   ├── account/page.tsx      # Account settings (/account)
+        │   ├── api/[...path]/route.ts # Server-side API proxy to FastAPI
         │   └── forms/[id]/
         │       ├── page.tsx          # Public respondent experience (/forms/[id])
         │       ├── edit/page.tsx     # Three-panel form builder (/forms/[id]/edit)
         │       └── results/page.tsx  # Results & analytics (/forms/[id]/results)
         ├── components/               # builder/, common/, dashboard/, providers/, respondent/, results/, ui/
         ├── data/mock-forms.ts        # Workspace placeholder list (MOCK_WORKSPACES)
-        ├── lib/                      # api.ts, appearance.ts, builder-history.ts, form-theme.ts, logic-engine.ts, respondent-submission.ts, results-analytics.ts
+        ├── lib/                      # api.ts, appearance.ts, builder-history.ts, component-design.ts, form-theme.ts, logic-engine.ts, respondent-submission.ts, results-analytics.ts
         └── types/form.ts             # Shared TypeScript interfaces
 ```
 
@@ -192,7 +192,7 @@ erDiagram
 
 ---
 
-## API Endpoint Documentation
+## API Overview
 
 ### Health
 | Method | Endpoint | Auth | Description |
@@ -232,15 +232,6 @@ erDiagram
 
 ---
 
-## Authentication & Authorization Overview
-
-- **Sessions:** Passwords are hashed with `bcrypt`. Login/signup creates a random 32-byte token whose SHA-256 hash is stored in `sessions.token_hash` (7-day TTL) and sent in an `HttpOnly` cookie (`tf_session`).
-- **CSRF Protection:** Each session has a 64-char hex `csrf_token` returned on `/signup`, `/login`, `/me`, and `/change-password`. Authenticated `POST`/`PUT`/`DELETE` requests require a matching `X-CSRF-Token` header.
-- **Ownership:** All private form and response endpoints verify `form.owner_id == current_user.id` on the backend (`403 Forbidden` otherwise).
-- **Cross-Origin Cookie Behaviour:** `backend/app/routers/auth.py` currently sets `tf_session` with `httponly=True`, `samesite="lax"`, and `secure=COOKIE_SECURE` (`false` by default). In local development (`localhost:3000` -> `localhost:8000`), `localhost` shares a site, so `SameSite=Lax` cookies work. In production across separate domains (e.g., `*.vercel.app` and `*.onrender.com`), browsers treat requests as cross-site and will not send `SameSite=Lax` cookies on `fetch(..., { credentials: "include" })` unless either a same-origin Next.js `/api/*` rewrite proxy is used or `SameSite=None` with `COOKIE_SECURE=true` is configured in the production preparation step. Production authentication should be verified after configuring that strategy.
-
----
-
 ## Public Respondent Flow
 
 ```mermaid
@@ -258,20 +249,6 @@ flowchart TD
     I -->|Last reachable question| J["POST /api/forms/[id]/responses (relevant answers only)"]
     J -->|201 Created| K["Thank-You / Submitted Screen"]
 ```
-
-- Published forms are accessible without logging in.
-- Public respondent pages keep their per-form theme isolated from the creator's Light/Dark app preference.
-
----
-
-## Conditional Logic
-
-- **Supported Actions:** `show`, `hide`, and forward `jump_to`.
-- **Supported Operators:** `equals`, `not_equals`, `contains`, `greater_than`, `less_than`, `is_answered`, `is_not_answered`, combined with `AND` / `OR`.
-- **Shared Determinism:** Both the frontend (`frontend/src/lib/logic-engine.ts`) and backend (`backend/app/services/logic_service.py`) traverse questions forward while maintaining an `effectiveAnswers` map containing only visible/reachable questions:
-  - Hidden questions are skipped even if marked `required`.
-  - Stale answers from hidden questions are excluded from downstream rule evaluation and stripped from submitted payloads.
-  - Circular rules (`sourceIdx >= targetIdx` for `show`/`hide`, `targetIdx <= sourceIdx` for `jump_to`) and dangling question references are rejected on both client and server.
 
 ---
 
@@ -295,16 +272,10 @@ Start the FastAPI server from the repository root:
 PYTHONPATH=backend ./backend/venv/bin/uvicorn app.main:app --reload --port 8000
 ```
 
-### Demo Data Seeding (Optional)
-
-`backend/app/seed.py` is **idempotent** and **never overwrites existing user data**: it calls `init_db()` and checks for existing users, forms, and responses by email/ID before inserting.
-
-Run from the repository root:
+(Optional) Seed local sample forms and responses (idempotent; never overwrites existing records):
 ```bash
 PYTHONPATH=backend ./backend/venv/bin/python -m app.seed
 ```
-
-This initializes 3 sample forms (`Customer Onboarding Survey`, `Q4 Product Feedback & NPS`, `Design Sprint Workshop RSVP`), 2 sample responses, and a local development demo account (see `backend/app/seed.py` for local dev details; do not use default dev demo credentials in public production).
 
 Swagger UI is available at `http://localhost:8000/docs`.
 
@@ -354,59 +325,34 @@ npm --prefix frontend run build
 
 ---
 
-## Deployment Instructions (Vercel Frontend + Render FastAPI Backend + SQLite)
+## Deployment (Vercel Frontend + Render FastAPI Backend + SQLite)
 
-The production architecture pairs a **Vercel Next.js frontend** with a **Render FastAPI backend** backed by **SQLite**, connected through a same-origin Next.js API proxy (`/api/[...path]`).
+The production architecture pairs a **Vercel Next.js frontend** with a **Render FastAPI backend** backed by **SQLite**, connected through the same-origin Next.js API Route Handler proxy (`frontend/src/app/api/[...path]/route.ts`).
 
 ### Database & Ephemeral Storage
 - **Startup Initialization:** FastAPI's `lifespan` hook calls `init_db()` on startup, automatically creating SQLite tables (`Base.metadata.create_all`) if they do not exist.
-- **Account Creation for Demo/Review:** Evaluators and reviewers should create their own account directly through `/signup` rather than relying on a pre-seeded demo account or hardcoded password.
 - **Ephemeral Filesystem Warning:** Standard container hosting without a mounted persistent disk uses an ephemeral filesystem. Local SQLite data (`typeform.db`) **may reset** after hosting restarts, spin-downs, or redeployments. Do not rely on ephemeral local SQLite storage for durable production data.
 
 ### 1. Backend on Render (FastAPI + SQLite)
-1. Create a **Web Service** on Render connected to this repository.
-2. Set **Root Directory** to `backend`.
-3. **Build Command:**
-   ```bash
-   pip install -r requirements.txt
-   ```
-4. **Start Command:**
-   ```bash
-   uvicorn app.main:app --host 0.0.0.0 --port $PORT --workers 1
-   ```
+1. Create a **Web Service** on Render connected to this repository with **Root Directory** set to `backend`.
+2. **Build Command:** `pip install -r requirements.txt`
+3. **Start Command:** `uvicorn app.main:app --host 0.0.0.0 --port $PORT --workers 1`
    *(Single worker `--workers 1` is required because `rate_limit.py` uses in-memory storage.)*
-5. Configure environment variables:
+4. Configure environment variables:
    - `CORS_ORIGINS`: `https://<your-vercel-domain>.vercel.app`
    - `COOKIE_SECURE`: `true`
    - `DATABASE_URL`: `sqlite:///./typeform.db` (default path inside `backend/` if omitted)
 
 ### 2. Frontend on Vercel (Next.js)
-1. Import the repository in Vercel and set **Root Directory** to `frontend`.
-2. **Framework Preset:** Next.js.
-3. **Build Command:** `npm run build` (default).
-4. Configure environment variables:
+1. Import the repository in Vercel with **Root Directory** set to `frontend`.
+2. **Framework Preset:** Next.js (`npm run build`).
+3. Configure environment variables:
    - `BACKEND_URL`: `https://<your-render-service>.onrender.com` *(server-side only; do not prefix with `NEXT_PUBLIC_`)*
-   - Leave `NEXT_PUBLIC_API_URL` unset (or empty) in production so browser API calls use relative `/api/...` paths. For local development, keep `NEXT_PUBLIC_API_URL=http://localhost:8000` in `frontend/.env.local`.
-5. Deploy.
+   - Leave `NEXT_PUBLIC_API_URL` unset in production so browser API calls use relative `/api/...` paths.
+4. Deploy.
 
-### Selected Same-Origin Authentication Approach (Next.js Route Handler Proxy)
-When frontend (`*.vercel.app`) and backend (`*.onrender.com`) are hosted on separate domains, `SameSite=Lax` cookies in `backend/app/routers/auth.py` are blocked by browsers on direct cross-origin requests.
-
-To preserve `SameSite=Lax` + `HttpOnly` + `Secure` cookies and `X-CSRF-Token` validation without exposing backend URLs or using cross-origin cookie workarounds:
-1. **Relative `/api` paths in `frontend/src/lib/api.ts`:** `resolveApiBaseUrl()` uses relative `/api/...` paths in production when `NEXT_PUBLIC_API_URL` is unset, while keeping `http://localhost:8000` for local development.
-2. **Server-side `BACKEND_URL` proxy in `frontend/src/app/api/[...path]/route.ts`:** Proxies `/api/:path*` → `${process.env.BACKEND_URL}/api/:path*` at request runtime so browser requests go to `https://<your-vercel-domain>.vercel.app/api/*` (same-origin), forwarding `Cookie`, `X-CSRF-Token`, `Set-Cookie`, query parameters, and response bodies.
-
-Cookie and CSRF header forwarding is implemented and unit-tested in the Route Handler proxy, while the complete end-to-end authentication lifecycle (signup, login, session persistence across refresh, authenticated requests, and logout) still requires live browser verification after deploying to Vercel and Render.
-
-### Post-Deployment Verification Checklist
-After configuring production routing/cookies and deploying both services, verify end-to-end:
-- [ ] `GET https://<your-render-service>.onrender.com/health` returns `200 {"status": "ok"}`.
-- [ ] **Signup and login** succeed in the deployed frontend and persist across a page refresh.
-- [ ] **Create and publish a form** from the workspace dashboard and builder.
-- [ ] **Open the public form** (`/forms/<id>`) in an **incognito/private browser window** without logging in.
-- [ ] **Submit a response without authentication** and confirm the thank-you/submitted screen appears.
-- [ ] **Verify the response** appears in the creator's Results & Analytics tabs.
-- [ ] **Export CSV** from the Responses tab and verify the downloaded file contains the submitted answers.
+### Same-Origin Authentication Proxy
+Because frontend (`*.vercel.app`) and backend (`*.onrender.com`) run on separate domains, `SameSite=Lax` cookies in `backend/app/routers/auth.py` would be blocked on direct cross-origin requests. The Route Handler proxy (`frontend/src/app/api/[...path]/route.ts`) forwards `/api/:path*` to `BACKEND_URL` at runtime, preserving `Set-Cookie`, `Cookie`, and `X-CSRF-Token` headers on the Vercel origin. Cookie and CSRF forwarding is verified in unit tests; end-to-end authentication should be verified in a live browser after deployment.
 
 ---
 
@@ -415,5 +361,5 @@ After configuring production routing/cookies and deploying both services, verify
 - **Workspace Selector Placeholder:** The workspace switcher in `DashboardHeader` (`MOCK_WORKSPACES` in `frontend/src/data/mock-forms.ts`) is a frontend-only placeholder; backend forms are scoped directly to `owner_id`.
 - **SQLite Ephemeral Storage:** Hosting platforms without a persistent disk use ephemeral filesystems, so local SQLite data may reset after container restarts or redeployments.
 - **In-Memory Rate Limiter:** `rate_limit.py` stores counters in process memory (requires single-worker execution and resets on restart).
-- **Same-Origin Proxy Dependency:** `auth.py` sets `samesite="lax"` on `tf_session`, so production deployments across separate Vercel and Render domains rely on the Next.js `/api/[...path]` proxy (`BACKEND_URL`) to keep auth requests same-origin.
-- **No Automated Browser E2E Suite:** Frontend verification currently covers Vitest unit tests, ESLint, TypeScript, and `next build` rather than Playwright/Cypress browser tests.
+- **Same-Origin Proxy Dependency:** `auth.py` sets `samesite="lax"` on `tf_session`, so cross-domain deployments rely on the Next.js `/api/[...path]` proxy (`BACKEND_URL`) to keep auth requests same-origin.
+- **No Automated Browser E2E Suite:** Verification currently covers Pytest backend integration tests, Vitest unit tests, ESLint, TypeScript, and `next build` rather than Playwright/Cypress browser tests.
