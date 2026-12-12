@@ -4,8 +4,9 @@ import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { FileText, Plus, Search } from "lucide-react";
 import { toast } from "sonner";
+import { useForms } from "@/components/providers/forms-provider";
 import { Button } from "@/components/ui/button";
-import { INITIAL_MOCK_FORMS, MOCK_WORKSPACES } from "@/data/mock-forms";
+import { MOCK_WORKSPACES } from "@/data/mock-forms";
 import { cn } from "@/lib/utils";
 import type { FormStatus, FormSummary, Workspace } from "@/types/form";
 import { DashboardHeader } from "./dashboard-header";
@@ -18,22 +19,14 @@ import {
 
 type StatusFilter = "all" | FormStatus;
 
-const ACCENT_PALETTE = [
-  "#262627",
-  "#3B82F6",
-  "#15803D",
-  "#D97706",
-  "#7C3AED",
-];
-
 export function WorkspaceDashboard() {
   const router = useRouter();
+  const { forms, createForm, renameForm, duplicateForm, deleteForm } =
+    useForms();
 
-  // Local-only UI state initialized from mock data until backend API is wired.
   const [activeWorkspace, setActiveWorkspace] = useState<Workspace>(
     MOCK_WORKSPACES[0]
   );
-  const [forms, setForms] = useState<FormSummary[]>(INITIAL_MOCK_FORMS);
   const [searchQuery, setSearchQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
 
@@ -57,64 +50,30 @@ export function WorkspaceDashboard() {
   }
 
   function handleCreateForm(title: string) {
-    const now = new Date().toISOString();
-    const newForm: FormSummary = {
-      id: `frm-${crypto.randomUUID().slice(0, 8)}`,
-      title,
-      status: "draft",
-      responseCount: 0,
-      updatedAt: now,
-      createdAt: now,
-      questionCount: 0,
-      accentColor: ACCENT_PALETTE[forms.length % ACCENT_PALETTE.length],
-      questions: [],
-    };
-
-    setForms((prev) => [newForm, ...prev]);
+    const newForm = createForm(title);
     setIsCreateOpen(false);
     toast.success(`Created "${title}" (local preview)`);
     router.push(`/forms/${newForm.id}/edit`);
   }
 
   function handleRenameForm(formId: string, newTitle: string) {
-    setForms((prev) =>
-      prev.map((item) =>
-        item.id === formId
-          ? { ...item, title: newTitle, updatedAt: new Date().toISOString() }
-          : item
-      )
-    );
+    renameForm(formId, newTitle);
     setFormToRename(null);
     toast.success(`Renamed form to "${newTitle}"`);
   }
 
   function handleDuplicateForm(form: FormSummary) {
-    const now = new Date().toISOString();
-    const duplicated: FormSummary = {
-      ...form,
-      id: `frm-${crypto.randomUUID().slice(0, 8)}`,
-      title: `Copy of ${form.title}`,
-      status: "draft",
-      responseCount: 0,
-      shareUrl: undefined,
-      createdAt: now,
-      updatedAt: now,
-      questions: form.questions.map((q) => ({
-        ...q,
-        options: q.options?.map((opt) => ({ ...opt })),
-      })),
-    };
-
-    setForms((prev) => [duplicated, ...prev]);
-    toast.success(`Duplicated "${form.title}" as a draft`);
+    const duplicated = duplicateForm(form.id);
+    if (duplicated) {
+      toast.success(`Duplicated "${form.title}" as a draft`);
+    }
   }
 
   function handleDeleteForm(formId: string) {
-    const target = forms.find((item) => item.id === formId);
-    setForms((prev) => prev.filter((item) => item.id !== formId));
+    const deleted = deleteForm(formId);
     setFormToDelete(null);
-    if (target) {
-      toast.success(`Deleted "${target.title}"`);
+    if (deleted) {
+      toast.success(`Deleted "${deleted.title}"`);
     }
   }
 

@@ -4,14 +4,22 @@ export type QuestionType =
   | "short_text"
   | "long_text"
   | "multiple_choice"
+  | "dropdown"
   | "email"
   | "number"
-  | "rating"
-  | "yes_no";
+  | "yes_no"
+  | "rating";
 
 export interface QuestionOption {
   id: string;
   label: string;
+}
+
+export interface RatingConfig {
+  min: number;
+  max: number;
+  minLabel?: string;
+  maxLabel?: string;
 }
 
 export interface Question {
@@ -19,8 +27,10 @@ export interface Question {
   type: QuestionType;
   title: string;
   description?: string;
+  placeholder?: string;
   required: boolean;
   options?: QuestionOption[];
+  ratingConfig?: RatingConfig;
 }
 
 export interface FormSummary {

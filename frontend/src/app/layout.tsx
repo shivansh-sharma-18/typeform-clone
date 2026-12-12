@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Geist_Mono, Inter } from "next/font/google";
 import { ToastProvider } from "@/components/common/toast-provider";
+import { FormsProvider } from "@/components/providers/forms-provider";
 import "./globals.css";
 
 const inter = Inter({
@@ -27,7 +28,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       className={`${inter.variable} ${geistMono.variable} h-full`}
     >
       <body className="min-h-full flex flex-col bg-background text-primary font-sans antialiased selection:bg-[#262627] selection:text-white">
-        {children}
+        <FormsProvider>{children}</FormsProvider>
         <ToastProvider />
       </body>
     </html>
