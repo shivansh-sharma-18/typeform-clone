@@ -9,6 +9,8 @@ export interface SubmissionAnswer {
 export interface FormSubmissionPayload {
   formId: string;
   answers: SubmissionAnswer[];
+  startedAt?: string;
+  idempotencyKey?: string;
   submittedAt: string;
 }
 
@@ -48,12 +50,13 @@ export function validateQuestionAnswer(
 }
 
 /**
- * Formats answers into the payload structure expected by the future FastAPI endpoint.
+ * Formats answers into the payload structure expected by the FastAPI endpoint.
  */
 export function buildSubmissionPayload(
   formId: string,
   questions: Question[],
-  answersMap: Record<string, string>
+  answersMap: Record<string, string>,
+  options?: { startedAt?: string; idempotencyKey?: string }
 ): FormSubmissionPayload {
   const answers: SubmissionAnswer[] = questions.map((question) => {
     const raw = (answersMap[question.id] ?? "").trim();
@@ -73,6 +76,8 @@ export function buildSubmissionPayload(
   return {
     formId,
     answers,
+    startedAt: options?.startedAt,
+    idempotencyKey: options?.idempotencyKey,
     submittedAt: new Date().toISOString(),
   };
 }
@@ -83,10 +88,14 @@ export function buildSubmissionPayload(
 export async function submitFormResponse(
   payload: FormSubmissionPayload
 ): Promise<FormSubmissionPayload> {
-  const saved = await submitFormResponseApi(payload.formId, payload.answers);
+  const saved = await submitFormResponseApi(payload.formId, payload.answers, {
+    startedAt: payload.startedAt,
+    idempotencyKey: payload.idempotencyKey,
+  });
   return {
     formId: saved.form_id,
     answers: saved.answers,
+    startedAt: saved.started_at ?? undefined,
     submittedAt: saved.submitted_at,
   };
 }

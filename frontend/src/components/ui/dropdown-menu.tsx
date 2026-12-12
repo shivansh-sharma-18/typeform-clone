@@ -6,12 +6,14 @@ import {
   useState,
   type ReactNode,
 } from "react";
+import { Check } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 export interface DropdownMenuItem {
   id: string;
   label: string;
   icon?: ReactNode;
+  selected?: boolean;
   onClick: () => void;
   variant?: "default" | "danger";
   disabled?: boolean;
@@ -102,7 +104,7 @@ export function DropdownMenu({
                   "flex w-full items-center gap-2.5 px-3 py-2 text-left text-[13px] transition-colors cursor-pointer",
                   "disabled:opacity-40 disabled:cursor-not-allowed",
                   item.variant === "danger"
-                    ? "text-error hover:bg-[#FEF2F2]"
+                    ? "text-error hover:bg-error-subtle"
                     : "text-primary hover:bg-hover"
                 )}
               >
@@ -111,7 +113,13 @@ export function DropdownMenu({
                     {item.icon}
                   </span>
                 )}
-                <span className="truncate">{item.label}</span>
+                <span className="min-w-0 flex-1 truncate">{item.label}</span>
+                {item.selected && (
+                  <Check
+                    className="h-3.5 w-3.5 shrink-0 text-primary"
+                    aria-hidden="true"
+                  />
+                )}
               </button>
             </div>
           ))}

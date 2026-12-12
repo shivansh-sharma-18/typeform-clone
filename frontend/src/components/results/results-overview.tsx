@@ -1,6 +1,8 @@
 "use client";
 
 import {
+  computeCompletionMetrics,
+  formatDurationSeconds,
   formatResponseTimestamp,
   getQuestionAnswerValues,
 } from "@/lib/results-analytics";
@@ -18,14 +20,40 @@ export function ResultsOverview({
 }: ResultsOverviewProps) {
   const totalResponses = responses.length;
   const latestResponse = responses[0]?.submittedAt ?? null;
+  const { averageCompletionRate, averageDurationSeconds } =
+    computeCompletionMetrics(questions, responses);
 
   return (
     <section aria-label="Response overview" className="space-y-4">
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <div className="rounded-xl border border-border bg-surface p-5">
           <p className="text-xs font-medium text-secondary">Total responses</p>
           <p className="mt-2 text-2xl font-semibold tracking-tight text-primary tabular-nums">
             {formatResponseCount(totalResponses)}
+          </p>
+        </div>
+
+        <div className="rounded-xl border border-border bg-surface p-5">
+          <p className="text-xs font-medium text-secondary">Completion rate</p>
+          <p className="mt-2 text-2xl font-semibold tracking-tight text-primary tabular-nums">
+            {averageCompletionRate !== null
+              ? `${averageCompletionRate}%`
+              : "—"}
+          </p>
+          <p className="mt-1 text-[11px] text-secondary">
+            Avg. questions answered per submission
+          </p>
+        </div>
+
+        <div className="rounded-xl border border-border bg-surface p-5">
+          <p className="text-xs font-medium text-secondary">
+            Avg. completion time
+          </p>
+          <p className="mt-2 text-2xl font-semibold tracking-tight text-primary tabular-nums">
+            {formatDurationSeconds(averageDurationSeconds)}
+          </p>
+          <p className="mt-1 text-[11px] text-secondary">
+            Recorded from timed submissions
           </p>
         </div>
 
@@ -35,13 +63,6 @@ export function ResultsOverview({
             {latestResponse
               ? formatResponseTimestamp(latestResponse)
               : "No responses yet"}
-          </p>
-        </div>
-
-        <div className="rounded-xl border border-border bg-surface p-5">
-          <p className="text-xs font-medium text-secondary">Questions</p>
-          <p className="mt-2 text-2xl font-semibold tracking-tight text-primary tabular-nums">
-            {questions.length}
           </p>
         </div>
       </div>
@@ -60,9 +81,9 @@ export function ResultsOverview({
               return (
                 <div
                   key={question.id}
-                  className="flex items-center justify-between gap-4 py-2.5 text-[13px]"
+                  className="flex min-w-0 items-center justify-between gap-4 py-2.5 text-[13px]"
                 >
-                  <span className="truncate text-primary">
+                  <span className="min-w-0 truncate text-primary">
                     <span className="mr-2 text-xs font-semibold text-secondary tabular-nums">
                       {idx + 1}.
                     </span>

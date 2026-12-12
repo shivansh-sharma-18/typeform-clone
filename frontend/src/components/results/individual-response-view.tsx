@@ -5,6 +5,7 @@ import { QUESTION_TYPE_META } from "@/components/builder/question-type-meta";
 import { Button } from "@/components/ui/button";
 import {
   formatAnswerValue,
+  formatDurationSeconds,
   formatResponseTimestamp,
   getAnswerForQuestion,
   isNonEmptyAnswer,
@@ -30,6 +31,13 @@ export function IndividualResponseView({
   onPrevious,
   onNext,
 }: IndividualResponseViewProps) {
+  // Use the exact question definitions from the published version this response
+  // was submitted against, falling back to current form questions if unversioned.
+  const displayQuestions =
+    response.versionQuestions && response.versionQuestions.length > 0
+      ? response.versionQuestions
+      : questions;
+
   return (
     <section aria-label="Response details" className="space-y-5">
       {/* Top navigation bar */}
@@ -43,9 +51,21 @@ export function IndividualResponseView({
             <code className="rounded border border-border bg-background px-1.5 py-0.5 font-mono text-xs text-primary">
               #{response.id.slice(0, 8)}
             </code>
+            {response.versionNumber !== null &&
+              response.versionNumber !== undefined && (
+                <span className="ml-2 rounded border border-border bg-background px-1.5 py-0.5 text-[11px] font-medium text-secondary">
+                  v{response.versionNumber}
+                </span>
+              )}
             <span className="ml-2.5 text-xs text-secondary">
               {formatResponseTimestamp(response.submittedAt)}
             </span>
+            {response.durationSeconds !== null &&
+              response.durationSeconds !== undefined && (
+                <span className="ml-2.5 rounded-full border border-border bg-background px-2 py-0.5 text-[11px] text-secondary tabular-nums">
+                  {formatDurationSeconds(response.durationSeconds)}
+                </span>
+              )}
           </div>
         </div>
 
@@ -86,7 +106,7 @@ export function IndividualResponseView({
 
       {/* All questions in original order */}
       <div className="divide-y divide-border overflow-hidden rounded-xl border border-border bg-surface">
-        {questions.map((question, idx) => {
+        {displayQuestions.map((question, idx) => {
           const meta = QUESTION_TYPE_META[question.type];
           const answer = getAnswerForQuestion(response, question.id);
           const hasAnswer = answer && isNonEmptyAnswer(answer.value);
@@ -114,7 +134,7 @@ export function IndividualResponseView({
                     {formatted}
                   </p>
                 ) : (
-                  <p className="text-[13px] italic text-secondary/75">
+                  <p className="text-[13px] italic text-secondary">
                     {question.required
                       ? "No answer provided"
                       : "Skipped (optional)"}

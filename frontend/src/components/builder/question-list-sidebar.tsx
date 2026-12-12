@@ -27,6 +27,7 @@ export interface QuestionListSidebarProps {
   onDuplicateQuestion: (questionId: string) => void;
   onRequestDeleteQuestion: (question: Question) => void;
   onReorderQuestions: (fromIndex: number, toIndex: number) => void;
+  className?: string;
 }
 
 export function QuestionListSidebar({
@@ -37,6 +38,7 @@ export function QuestionListSidebar({
   onDuplicateQuestion,
   onRequestDeleteQuestion,
   onReorderQuestions,
+  className,
 }: QuestionListSidebarProps) {
   const [draggedId, setDraggedId] = useState<string | null>(null);
   const [dragOverId, setDragOverId] = useState<string | null>(null);
@@ -86,7 +88,10 @@ export function QuestionListSidebar({
   return (
     <aside
       aria-label="Form content"
-      className="flex flex-col border-b border-border bg-surface lg:w-64 xl:w-72 lg:shrink-0 lg:border-b-0 lg:border-r"
+      className={cn(
+        "flex flex-col border-b border-border bg-surface lg:w-64 xl:w-72 lg:shrink-0 lg:border-b-0 lg:border-r",
+        className
+      )}
     >
       <div className="flex items-center justify-between border-b border-border px-4 py-3">
         <div className="flex items-center gap-2">
@@ -109,7 +114,7 @@ export function QuestionListSidebar({
         </Button>
       </div>
 
-      <div className="flex-1 overflow-y-auto p-2.5">
+      <div className="max-h-72 flex-1 overflow-y-auto p-2.5 lg:max-h-none">
         {questions.length > 0 ? (
           <ul className="space-y-1" role="listbox" aria-label="Questions">
             {questions.map((question, index) => {
@@ -188,7 +193,7 @@ export function QuestionListSidebar({
                       className={cn(
                         "mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded text-[11px] font-semibold tabular-nums",
                         isSelected
-                          ? "bg-primary text-white"
+                          ? "bg-primary text-action-fg"
                           : "bg-background text-secondary border border-border"
                       )}
                     >
@@ -222,7 +227,7 @@ export function QuestionListSidebar({
                         variant="ghost"
                         size="icon"
                         aria-label={`More actions for question ${index + 1}`}
-                        className="h-7 w-7 opacity-60 transition-opacity group-hover:opacity-100 focus-visible:opacity-100"
+                        className="h-8 w-8 lg:h-7 lg:w-7 opacity-100 lg:opacity-60 transition-opacity lg:group-hover:opacity-100 focus-visible:opacity-100"
                       >
                         <MoreHorizontal className="h-3.5 w-3.5" />
                       </Button>

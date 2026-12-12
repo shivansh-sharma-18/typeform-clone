@@ -66,7 +66,7 @@ export function AnswerInput({
               aria-checked={isSelected}
               onClick={() => onChange(option.id)}
               className={cn(
-                "flex w-full items-center justify-between rounded-xl border px-4 py-3 text-left text-[15px] transition-colors cursor-pointer",
+                "flex w-full min-h-11 items-center justify-between rounded-xl border px-4 py-3 text-left text-[15px] transition-colors cursor-pointer",
                 isSelected
                   ? "border-primary bg-hover text-primary font-medium"
                   : "border-border bg-surface text-primary hover:bg-hover/60"
@@ -134,7 +134,7 @@ export function AnswerInput({
               aria-checked={isSelected}
               onClick={() => onChange(choice)}
               className={cn(
-                "inline-flex min-w-[120px] items-center gap-3 rounded-xl border px-4 py-3 text-[15px] font-medium transition-colors cursor-pointer",
+                "inline-flex flex-1 sm:flex-initial min-w-[110px] items-center justify-center sm:justify-start gap-3 rounded-xl border px-4 py-3 text-[15px] font-medium transition-colors cursor-pointer",
                 isSelected
                   ? "border-primary bg-hover text-primary"
                   : "border-border bg-surface text-primary hover:bg-hover/60"
@@ -182,7 +182,7 @@ export function AnswerInput({
                 aria-checked={isSelected}
                 onClick={() => onChange(String(num))}
                 className={cn(
-                  "flex h-12 w-12 items-center justify-center rounded-xl border text-[15px] font-medium tabular-nums transition-colors cursor-pointer",
+                  "flex h-11 w-11 sm:h-12 sm:w-12 items-center justify-center rounded-xl border text-[15px] font-medium tabular-nums transition-colors cursor-pointer",
                   isSelected
                     ? "border-primary bg-primary text-white"
                     : "border-border bg-surface text-primary hover:bg-hover"
@@ -224,7 +224,7 @@ export function AnswerInput({
       placeholder={placeholder}
       aria-invalid={hasError}
       className={cn(
-        "w-full border-b-2 bg-transparent pb-3 text-lg text-primary placeholder:text-secondary/50 transition-colors focus:outline-none sm:text-xl",
+        "w-full border-b-2 bg-transparent pb-3 text-base text-primary placeholder:text-secondary/60 transition-colors focus:outline-none sm:text-xl",
         hasError
           ? "border-error focus:border-error"
           : "border-border focus:border-primary"

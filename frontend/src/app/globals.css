@@ -8,8 +8,55 @@
   --tf-border: #e5e5e5;
   --tf-hover: #efefef;
   --tf-action-primary: #262627;
+  --tf-action-text: #ffffff;
+  --tf-action-hover: #3a3a3c;
+  --tf-action-active: #1a1a1b;
+  --tf-surface-active: #e5e5e5;
   --tf-error: #dc2626;
+  --tf-error-bg: #fef2f2;
   --tf-success: #15803d;
+  --tf-success-bg: #ecfdf3;
+  --tf-success-border: #d1fae5;
+}
+
+.dark {
+  --tf-bg: #111113;
+  --tf-surface: #18181b;
+  --tf-text-primary: #f4f4f5;
+  --tf-text-secondary: #a1a1aa;
+  --tf-border: #27272a;
+  --tf-hover: #27272a;
+  --tf-action-primary: #f4f4f5;
+  --tf-action-text: #111113;
+  --tf-action-hover: #e4e4e7;
+  --tf-action-active: #d4d4d8;
+  --tf-surface-active: #3f3f46;
+  --tf-error: #f87171;
+  --tf-error-bg: rgba(239, 68, 68, 0.14);
+  --tf-success: #4ade80;
+  --tf-success-bg: rgba(34, 197, 94, 0.14);
+  --tf-success-border: rgba(34, 197, 94, 0.3);
+}
+
+/* Keeps embedded respondent preview isolated from dark app mode */
+.respondent-theme-isolation {
+  --tf-bg: #f7f7f7;
+  --tf-surface: #ffffff;
+  --tf-text-primary: #262627;
+  --tf-text-secondary: #6e6e6e;
+  --tf-border: #e5e5e5;
+  --tf-hover: #efefef;
+  --tf-action-primary: #262627;
+  --tf-action-text: #ffffff;
+  --tf-action-hover: #3a3a3c;
+  --tf-action-active: #1a1a1b;
+  --tf-surface-active: #e5e5e5;
+  --tf-error: #dc2626;
+  --tf-error-bg: #fef2f2;
+  --tf-success: #15803d;
+  --tf-success-bg: #ecfdf3;
+  --tf-success-border: #d1fae5;
+  color-scheme: light;
 }
 
 @theme inline {
@@ -20,8 +67,15 @@
   --color-border: var(--tf-border);
   --color-hover: var(--tf-hover);
   --color-action: var(--tf-action-primary);
+  --color-action-fg: var(--tf-action-text);
+  --color-action-hover: var(--tf-action-hover);
+  --color-action-active: var(--tf-action-active);
+  --color-surface-active: var(--tf-surface-active);
   --color-error: var(--tf-error);
+  --color-error-subtle: var(--tf-error-bg);
   --color-success: var(--tf-success);
+  --color-success-subtle: var(--tf-success-bg);
+  --color-success-border: var(--tf-success-border);
   --font-sans: var(--font-inter), -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
   --font-mono: var(--font-geist-mono), ui-monospace, SFMono-Regular, monospace;
 }

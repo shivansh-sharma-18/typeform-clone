@@ -9,6 +9,7 @@ import {
   useState,
   type ReactNode,
 } from "react";
+import { useAuth } from "@/components/providers/auth-provider";
 import {
   ApiError,
   createFormApi,
@@ -16,9 +17,19 @@ import {
   duplicateFormApi,
   fetchFormById,
   fetchForms,
+  publishFormApi,
+  unpublishFormApi,
   updateFormApi,
 } from "@/lib/api";
-import type { FormStatus, FormSummary, Question } from "@/types/form";
+import type {
+  FormStatus,
+  FormSummary,
+  FormTheme,
+  LogicRule,
+  Question,
+  ThankYouScreenConfig,
+  WelcomeScreenConfig,
+} from "@/types/form";
 
 const ACCENT_PALETTE = [
   "#262627",
@@ -34,6 +45,10 @@ export interface SaveFormPayload {
   status?: FormStatus;
   accentColor?: string;
   questions?: Question[];
+  theme?: FormTheme;
+  welcomeScreen?: WelcomeScreenConfig;
+  thankYouScreen?: ThankYouScreenConfig;
+  logic?: LogicRule[];
 }
 
 interface FormsContextValue {
@@ -48,16 +63,26 @@ interface FormsContextValue {
   duplicateForm: (formId: string) => Promise<FormSummary>;
   deleteForm: (formId: string) => Promise<void>;
   saveForm: (formId: string, payload: SaveFormPayload) => Promise<FormSummary>;
+  publishForm: (formId: string) => Promise<FormSummary>;
+  unpublishForm: (formId: string) => Promise<FormSummary>;
 }
 
 const FormsContext = createContext<FormsContextValue | null>(null);
 
 export function FormsProvider({ children }: { children: ReactNode }) {
+  const { user } = useAuth();
   const [forms, setForms] = useState<FormSummary[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
+  const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const refreshForms = useCallback(async () => {
+    if (!user) {
+      setForms([]);
+      setError(null);
+      setIsLoading(false);
+      return;
+    }
+
     setIsLoading(true);
     setError(null);
     try {
@@ -70,9 +95,11 @@ export function FormsProvider({ children }: { children: ReactNode }) {
     } finally {
       setIsLoading(false);
     }
-  }, []);
+  }, [user]);
 
   useEffect(() => {
+    if (!user) return;
+
     let cancelled = false;
     fetchForms()
       .then((data) => {
@@ -97,7 +124,7 @@ export function FormsProvider({ children }: { children: ReactNode }) {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [user]);
 
   const getFormById = useCallback(
     (formId: string) => forms.find((item) => item.id === formId),
@@ -174,11 +201,35 @@ export function FormsProvider({ children }: { children: ReactNode }) {
     []
   );
 
+  const publishForm = useCallback(
+    async (formId: string): Promise<FormSummary> => {
+      const updated = await publishFormApi(formId);
+      setForms((prev) =>
+        prev.map((item) => (item.id === formId ? updated : item))
+      );
+      return updated;
+    },
+    []
+  );
+
+  const unpublishForm = useCallback(
+    async (formId: string): Promise<FormSummary> => {
+      const updated = await unpublishFormApi(formId);
+      setForms((prev) =>
+        prev.map((item) => (item.id === formId ? updated : item))
+      );
+      return updated;
+    },
+    []
+  );
+
+  const visibleForms = useMemo(() => (user ? forms : []), [user, forms]);
+
   const value = useMemo<FormsContextValue>(
     () => ({
-      forms,
-      isLoading,
-      error,
+      forms: visibleForms,
+      isLoading: user ? isLoading : false,
+      error: user ? error : null,
       refreshForms,
       getFormById,
       loadFormById,
@@ -187,9 +238,12 @@ export function FormsProvider({ children }: { children: ReactNode }) {
       duplicateForm,
       deleteForm,
       saveForm,
+      publishForm,
+      unpublishForm,
     }),
     [
-      forms,
+      visibleForms,
+      user,
       isLoading,
       error,
       refreshForms,
@@ -200,6 +254,8 @@ export function FormsProvider({ children }: { children: ReactNode }) {
       duplicateForm,
       deleteForm,
       saveForm,
+      publishForm,
+      unpublishForm,
     ]
   );
 

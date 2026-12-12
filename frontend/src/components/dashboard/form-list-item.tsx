@@ -109,15 +109,29 @@ export function FormListItem({
       </div>
 
       {/* Right: Metadata + Actions */}
-      <div className="flex flex-wrap items-center justify-between gap-3 sm:flex-nowrap sm:justify-end sm:gap-6 shrink-0">
-        <div className="flex items-center gap-4 sm:gap-6">
-          <Badge variant={form.status === "published" ? "published" : "draft"}>
-            {form.status === "published" ? "Published" : "Draft"}
+      <div className="flex items-center justify-between gap-2 sm:flex-nowrap sm:justify-end sm:gap-6 shrink-0">
+        <div className="flex min-w-0 items-center gap-3 sm:gap-6">
+          <Badge
+            variant={
+              form.status === "published" && !form.hasUnpublishedChanges
+                ? "published"
+                : form.status === "published"
+                  ? "neutral"
+                  : "draft"
+            }
+          >
+            {form.status === "published"
+              ? form.hasUnpublishedChanges
+                ? "Changes pending"
+                : "Published"
+              : form.status === "unpublished"
+                ? "Unpublished"
+                : "Draft"}
           </Badge>
 
           <Link
             href={`/forms/${form.id}/results`}
-            className="min-w-28 whitespace-nowrap shrink-0 text-left sm:text-right hover:underline underline-offset-4"
+            className="whitespace-nowrap shrink-0 text-left sm:min-w-28 sm:text-right hover:underline underline-offset-4"
             title="View form results"
           >
             <span className="text-[13px] text-primary tabular-nums">
@@ -134,7 +148,7 @@ export function FormListItem({
         </div>
 
         {/* Actions */}
-        <div className="flex items-center gap-1">
+        <div className="flex shrink-0 items-center gap-1">
           {hasValidLink ? (
             <Button
               variant="ghost"
@@ -142,11 +156,12 @@ export function FormListItem({
               onClick={() => onCopyLink(form)}
               aria-label={`Copy link for ${form.title}`}
               title="Copy form link"
+              className="h-9 w-9 sm:h-8 sm:w-8"
             >
               <Link2 className="h-4 w-4" />
             </Button>
           ) : (
-            <span className="h-8 w-8" aria-hidden="true" />
+            <span className="hidden sm:inline-block h-8 w-8" aria-hidden="true" />
           )}
 
           <DropdownMenu
@@ -158,6 +173,7 @@ export function FormListItem({
                 variant="ghost"
                 size="icon"
                 aria-label={`More actions for ${form.title}`}
+                className="h-9 w-9 sm:h-8 sm:w-8"
               >
                 <MoreHorizontal className="h-4 w-4" />
               </Button>

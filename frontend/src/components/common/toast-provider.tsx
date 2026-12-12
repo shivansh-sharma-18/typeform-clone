@@ -8,12 +8,12 @@ export function ToastProvider() {
       position="bottom-right"
       toastOptions={{
         style: {
-          background: "#FFFFFF",
-          color: "#262627",
-          border: "1px solid #E5E5E5",
+          background: "var(--tf-surface)",
+          color: "var(--tf-text-primary)",
+          border: "1px solid var(--tf-border)",
           borderRadius: "8px",
           fontSize: "13px",
-          boxShadow: "0 4px 12px rgba(0, 0, 0, 0.06)",
+          boxShadow: "0 4px 12px rgba(0, 0, 0, 0.14)",
         },
       }}
     />

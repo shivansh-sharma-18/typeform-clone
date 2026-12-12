@@ -27,7 +27,7 @@ export function RespondentProgress({
           aria-label={`Question ${currentIndex + 1} of ${totalQuestions}`}
         />
       </div>
-      <div className="mx-auto flex max-w-3xl items-center justify-between px-6 pt-4 text-xs font-medium text-secondary">
+      <div className="mx-auto flex max-w-3xl items-center justify-between px-4 pt-4 text-xs font-medium text-secondary sm:px-6">
         <span className="tabular-nums">
           Question {currentIndex + 1} of {totalQuestions}
         </span>

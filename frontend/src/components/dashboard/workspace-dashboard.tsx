@@ -1,9 +1,10 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { AlertCircle, FileText, Plus, RefreshCw, Search } from "lucide-react";
 import { toast } from "sonner";
+import { useAuth } from "@/components/providers/auth-provider";
 import { useForms } from "@/components/providers/forms-provider";
 import { Button } from "@/components/ui/button";
 import { MOCK_WORKSPACES } from "@/data/mock-forms";
@@ -21,6 +22,7 @@ type StatusFilter = "all" | FormStatus;
 
 export function WorkspaceDashboard() {
   const router = useRouter();
+  const { user, isLoading: authLoading } = useAuth();
   const {
     forms,
     isLoading,
@@ -31,6 +33,12 @@ export function WorkspaceDashboard() {
     duplicateForm,
     deleteForm,
   } = useForms();
+
+  useEffect(() => {
+    if (!authLoading && !user) {
+      router.replace("/login");
+    }
+  }, [authLoading, user, router]);
 
   const [activeWorkspace, setActiveWorkspace] = useState<Workspace>(
     MOCK_WORKSPACES[0]
@@ -122,6 +130,14 @@ export function WorkspaceDashboard() {
     }
   }
 
+  if (authLoading || !user) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-background text-sm text-secondary">
+        Loading workspace...
+      </div>
+    );
+  }
+
   return (
     <div className="min-h-screen flex flex-col bg-background">
       <DashboardHeader
@@ -143,7 +159,7 @@ export function WorkspaceDashboard() {
             </p>
           </div>
 
-          <Button onClick={() => setIsCreateOpen(true)}>
+          <Button onClick={() => setIsCreateOpen(true)} className="w-full sm:w-auto">
             <Plus className="h-4 w-4" />
             Create a new form
           </Button>
@@ -154,7 +170,7 @@ export function WorkspaceDashboard() {
           <div
             role="tablist"
             aria-label="Filter forms by status"
-            className="inline-flex w-fit items-center rounded-lg border border-border bg-surface p-0.5"
+            className="inline-flex w-full sm:w-fit items-center rounded-lg border border-border bg-surface p-0.5"
           >
             {(["all", "published", "draft"] as const).map((tab) => (
               <button
@@ -164,7 +180,7 @@ export function WorkspaceDashboard() {
                 aria-selected={statusFilter === tab}
                 onClick={() => setStatusFilter(tab)}
                 className={cn(
-                  "rounded-md px-3 py-1.5 text-[13px] font-medium capitalize transition-colors cursor-pointer",
+                  "flex-1 sm:flex-initial rounded-md px-3 py-1.5 text-[13px] font-medium capitalize transition-colors cursor-pointer",
                   statusFilter === tab
                     ? "bg-hover text-primary"
                     : "text-secondary hover:text-primary"
@@ -195,7 +211,7 @@ export function WorkspaceDashboard() {
         {error && (
           <div
             role="alert"
-            className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-error/30 bg-[#FEF2F2] px-4 py-3 text-sm text-error"
+            className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-error/30 bg-error-subtle px-4 py-3 text-sm text-error"
           >
             <div className="flex items-center gap-2">
               <AlertCircle className="h-4 w-4 shrink-0" />

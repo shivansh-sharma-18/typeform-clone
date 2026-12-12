@@ -2,9 +2,13 @@
 
 from datetime import datetime, timedelta, timezone
 
+from sqlalchemy import select
+
 from app.database import SessionLocal, init_db
 from app.models.form import FormModel
 from app.models.response import ResponseModel
+from app.models.user import UserModel
+from app.services.auth_service import hash_password
 
 SEED_FORMS = [
     {
@@ -135,6 +139,21 @@ def seed() -> None:
     db = SessionLocal()
     now = datetime.now(timezone.utc)
     try:
+        demo_email = "demo@typeform.local"
+        demo_user = db.execute(
+            select(UserModel).where(UserModel.email == demo_email)
+        ).scalar_one_or_none()
+        if demo_user is None:
+            demo_user = UserModel(
+                id="user-demo-1",
+                email=demo_email,
+                name="Demo Creator",
+                password_hash=hash_password("demo12345"),
+                created_at=now,
+            )
+            db.add(demo_user)
+            db.flush()
+
         for idx, form_data in enumerate(SEED_FORMS):
             existing = db.get(FormModel, form_data["id"])
             if existing is None:
@@ -142,6 +161,7 @@ def seed() -> None:
                 db.add(
                     FormModel(
                         id=form_data["id"],
+                        owner_id=demo_user.id,
                         title=form_data["title"],
                         description=form_data["description"],
                         status=form_data["status"],
@@ -151,6 +171,8 @@ def seed() -> None:
                         updated_at=timestamp,
                     )
                 )
+            elif existing.owner_id is None:
+                existing.owner_id = demo_user.id
 
         db.flush()
 

@@ -35,7 +35,7 @@ export function QuestionScreen({
   }
 
   return (
-    <main className="mx-auto flex w-full max-w-2xl flex-1 items-center px-6 py-10">
+    <main className="mx-auto flex w-full max-w-2xl flex-1 items-center px-4 py-8 sm:px-6 sm:py-10">
       <form
         key={question.id}
         onSubmit={handleSubmit}
@@ -49,7 +49,7 @@ export function QuestionScreen({
         </div>
 
         {/* Title & description */}
-        <h1 className="mt-4 text-2xl font-semibold tracking-tight text-primary sm:text-3xl">
+        <h1 className="mt-4 break-words text-2xl font-semibold tracking-tight text-primary sm:text-3xl">
           {question.title || "Untitled question"}
           {question.required && (
             <span className="ml-1 text-error" aria-label="Required">

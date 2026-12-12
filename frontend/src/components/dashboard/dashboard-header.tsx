@@ -1,10 +1,13 @@
 "use client";
 
 import Link from "next/link";
-import { ChevronDown, Check, User, HelpCircle } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { ChevronDown, Check, LogOut, User } from "lucide-react";
+import { toast } from "sonner";
+import { ThemeSwitcher } from "@/components/common/theme-switcher";
+import { useAuth } from "@/components/providers/auth-provider";
 import { DropdownMenu, type DropdownMenuItem } from "@/components/ui/dropdown-menu";
 import type { Workspace } from "@/types/form";
-import { toast } from "sonner";
 
 export interface DashboardHeaderProps {
   workspaces: Workspace[];
@@ -12,11 +15,21 @@ export interface DashboardHeaderProps {
   onSelectWorkspace: (workspace: Workspace) => void;
 }
 
+function getInitials(name: string): string {
+  const parts = name.trim().split(/\s+/).filter(Boolean);
+  if (parts.length === 0) return "U";
+  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+  return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
+}
+
 export function DashboardHeader({
   workspaces,
   activeWorkspace,
   onSelectWorkspace,
 }: DashboardHeaderProps) {
+  const router = useRouter();
+  const { user, logout } = useAuth();
+
   const workspaceItems: DropdownMenuItem[] = workspaces.map((ws) => ({
     id: ws.id,
     label: `${ws.name} (${ws.plan})`,
@@ -28,25 +41,34 @@ export function DashboardHeader({
       ),
     onClick: () => {
       onSelectWorkspace(ws);
-      toast.info(`Switched to "${ws.name}" (local preview)`);
+      toast.info(`Switched to "${ws.name}"`);
     },
   }));
 
+  async function handleLogout() {
+    await logout();
+    toast.success("Signed out");
+    router.replace("/login");
+  }
+
   const profileItems: DropdownMenuItem[] = [
     {
-      id: "profile-account",
-      label: "Account settings",
+      id: "profile-identity",
+      label: user ? `${user.name} (${user.email})` : "Account",
       icon: <User className="h-3.5 w-3.5" />,
-      onClick: () => toast.info("Account settings are not connected yet."),
+      onClick: () => router.push("/account"),
     },
     {
-      id: "profile-help",
-      label: "Help & documentation",
-      icon: <HelpCircle className="h-3.5 w-3.5" />,
-      onClick: () => toast.info("Help center placeholder."),
+      id: "profile-logout",
+      label: "Log out",
+      icon: <LogOut className="h-3.5 w-3.5" />,
+      variant: "danger",
       dividerBefore: true,
+      onClick: () => void handleLogout(),
     },
   ];
+
+  const initials = user ? getInitials(user.name) : "U";
 
   return (
     <header className="sticky top-0 z-30 border-b border-border bg-surface">
@@ -58,7 +80,7 @@ export function DashboardHeader({
             className="flex shrink-0 items-center gap-2 text-primary transition-opacity hover:opacity-80"
           >
             <span
-              className="flex h-7 w-7 items-center justify-center rounded-md bg-primary text-white"
+              className="flex h-7 w-7 items-center justify-center rounded-md bg-primary text-action-fg"
               aria-hidden="true"
             >
               <svg
@@ -100,18 +122,22 @@ export function DashboardHeader({
           />
         </div>
 
-        {/* Right: Navigation + Creator profile placeholder */}
+        {/* Right: User identity + Theme switcher + Profile menu */}
         <nav
           aria-label="Workspace navigation"
-          className="flex items-center gap-3 sm:gap-4"
+          className="flex items-center gap-2.5 sm:gap-3.5"
         >
-          <span className="hidden sm:inline-flex items-center rounded-full border border-border bg-background px-2.5 py-0.5 text-[11px] font-medium text-secondary">
-            Local preview
-          </span>
+          {user && (
+            <span className="hidden sm:inline text-xs text-secondary truncate max-w-[180px]">
+              {user.email}
+            </span>
+          )}
+
+          <ThemeSwitcher />
 
           <DropdownMenu
             align="right"
-            ariaLabel="Creator profile menu"
+            ariaLabel="Account menu"
             items={profileItems}
             trigger={
               <button
@@ -119,7 +145,7 @@ export function DashboardHeader({
                 aria-label="Open profile menu"
                 className="flex h-8 w-8 items-center justify-center rounded-full border border-border bg-background text-xs font-semibold text-primary transition-colors hover:bg-hover cursor-pointer"
               >
-                SC
+                {initials}
               </button>
             }
           />

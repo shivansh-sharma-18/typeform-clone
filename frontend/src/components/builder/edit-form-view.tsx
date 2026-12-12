@@ -2,13 +2,17 @@
 
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { AlertCircle, ArrowLeft, FileWarning, RefreshCw } from "lucide-react";
+import { useAuth } from "@/components/providers/auth-provider";
 import { useForms } from "@/components/providers/forms-provider";
 import { Button } from "@/components/ui/button";
 import type { FormSummary } from "@/types/form";
 import { FormBuilder } from "./form-builder";
 
 export function EditFormView({ formId }: { formId: string }) {
+  const router = useRouter();
+  const { user, isLoading: authLoading } = useAuth();
   const { getFormById, loadFormById } = useForms();
   const cachedForm = getFormById(formId);
 
@@ -18,6 +22,12 @@ export function EditFormView({ formId }: { formId: string }) {
   const [isLoading, setIsLoading] = useState(!cachedForm);
   const [notFound, setNotFound] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!authLoading && !user) {
+      router.replace("/login");
+    }
+  }, [authLoading, user, router]);
 
   const fetchForm = useCallback(async () => {
     setIsLoading(true);
@@ -41,6 +51,7 @@ export function EditFormView({ formId }: { formId: string }) {
   }, [formId, loadFormById]);
 
   useEffect(() => {
+    if (!user) return;
     let cancelled = false;
     loadFormById(formId)
       .then((form) => {
@@ -71,9 +82,9 @@ export function EditFormView({ formId }: { formId: string }) {
     return () => {
       cancelled = true;
     };
-  }, [formId, loadFormById]);
+  }, [formId, loadFormById, user]);
 
-  if (isLoading && !fetchedForm) {
+  if (authLoading || !user || (isLoading && !fetchedForm)) {
     return (
       <div className="flex min-h-screen items-center justify-center bg-background text-sm text-secondary">
         Loading form builder...
@@ -85,7 +96,7 @@ export function EditFormView({ formId }: { formId: string }) {
     return (
       <div className="min-h-screen bg-background px-4 py-16 sm:px-6">
         <div className="mx-auto max-w-md rounded-xl border border-border bg-surface p-8 text-center">
-          <div className="mx-auto flex h-11 w-11 items-center justify-center rounded-full border border-error/30 bg-[#FEF2F2] text-error">
+          <div className="mx-auto flex h-11 w-11 items-center justify-center rounded-full border border-error/30 bg-error-subtle text-error">
             <AlertCircle className="h-5 w-5" />
           </div>
           <h1 className="mt-4 text-lg font-semibold tracking-tight text-primary">
@@ -132,7 +143,7 @@ export function EditFormView({ formId }: { formId: string }) {
 
           <Link
             href="/"
-            className="mt-6 inline-flex h-9 items-center justify-center gap-2 rounded-lg bg-action px-4 text-sm font-medium text-white transition-colors hover:bg-[#3A3A3C]"
+            className="mt-6 inline-flex h-9 items-center justify-center gap-2 rounded-lg bg-action px-4 text-sm font-medium text-action-fg transition-colors hover:bg-action-hover"
           >
             <ArrowLeft className="h-4 w-4" />
             Back to workspace

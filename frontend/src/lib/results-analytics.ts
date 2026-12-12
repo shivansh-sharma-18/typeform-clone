@@ -1,5 +1,8 @@
 import { DEFAULT_RATING_CONFIG } from "@/components/builder/question-type-meta";
-import type { FormAnswer, FormResponse, Question } from "@/types/form";
+import { getReachableQuestionIndices } from "@/lib/logic-engine";
+import type { FormAnswer, FormResponse, LogicRule, Question } from "@/types/form";
+
+export const TEXT_ANSWER_PREVIEW_LIMIT = 3;
 
 export interface DistributionBucket {
   key: string;
@@ -111,7 +114,9 @@ export function formatResponseTimestamp(
 
 export function getQuestionAnswerValues(
   responses: FormResponse[],
-  questionId: string
+  questionId: string,
+  questions?: Question[],
+  logic?: LogicRule[]
 ): Array<{ responseId: string; submittedAt: string; value: unknown }> {
   const result: Array<{
     responseId: string;
@@ -120,6 +125,19 @@ export function getQuestionAnswerValues(
   }> = [];
 
   for (const response of responses) {
+    if (questions && logic && logic.length > 0) {
+      const answersMap = responseAnswersToRecord(response);
+      const reachable = getReachableQuestionIndices(
+        questions,
+        logic,
+        answersMap
+      );
+      const qIdx = questions.findIndex((q) => q.id === questionId);
+      if (qIdx === -1 || !reachable.includes(qIdx)) {
+        continue;
+      }
+    }
+
     const answer = getAnswerForQuestion(response, questionId);
     if (answer && isNonEmptyAnswer(answer.value)) {
       result.push({
@@ -130,6 +148,62 @@ export function getQuestionAnswerValues(
     }
   }
   return result;
+}
+
+export function responseAnswersToRecord(
+  response: FormResponse
+): Record<string, string> {
+  const record: Record<string, string> = {};
+  for (const ans of response.answers) {
+    if (isNonEmptyAnswer(ans.value)) {
+      record[ans.questionId] = String(ans.value);
+    }
+  }
+  return record;
+}
+
+export function countReachableResponsesForQuestion(
+  questionId: string,
+  questions: Question[],
+  logic: LogicRule[],
+  responses: FormResponse[]
+): number {
+  if (logic.length === 0) return responses.length;
+  const qIdx = questions.findIndex((q) => q.id === questionId);
+  if (qIdx === -1) return 0;
+
+  let count = 0;
+  for (const response of responses) {
+    const reachable = getReachableQuestionIndices(
+      questions,
+      logic,
+      responseAnswersToRecord(response)
+    );
+    if (reachable.includes(qIdx)) {
+      count += 1;
+    }
+  }
+  return count;
+}
+
+export function getResponseCompletionStatus(
+  response: FormResponse,
+  questions: Question[],
+  logic: LogicRule[] = []
+): "Complete" | "Partial" {
+  const answersMap = responseAnswersToRecord(response);
+  const reachableIndices =
+    logic.length > 0
+      ? getReachableQuestionIndices(questions, logic, answersMap)
+      : questions.map((_, i) => i);
+
+  if (reachableIndices.length === 0) return "Complete";
+  const allAnswered = reachableIndices.every((idx) => {
+    const q = questions[idx];
+    const ans = getAnswerForQuestion(response, q.id);
+    return ans !== undefined && isNonEmptyAnswer(ans.value);
+  });
+  return allAnswered ? "Complete" : "Partial";
 }
 
 export function computeChoiceDistribution(
@@ -285,4 +359,256 @@ export function getTextAnswers(
     submittedAt: entry.submittedAt,
     text: String(entry.value),
   }));
+}
+
+export interface CompletionMetrics {
+  /**
+   * Average percentage of form questions answered per submitted response.
+   * Denominator: responses.length * questions.length (returns null when 0).
+   */
+  averageCompletionRate: number | null;
+  /**
+   * Average completion duration in seconds across responses with actual
+   * `durationSeconds` recorded (returns null when unavailable).
+   */
+  averageDurationSeconds: number | null;
+}
+
+export function computeCompletionMetrics(
+  questions: Question[],
+  responses: FormResponse[]
+): CompletionMetrics {
+  if (responses.length === 0 || questions.length === 0) {
+    return {
+      averageCompletionRate: null,
+      averageDurationSeconds: null,
+    };
+  }
+
+  let totalAnswered = 0;
+  for (const response of responses) {
+    totalAnswered += countAnsweredQuestions(response, questions);
+  }
+  const denominator = responses.length * questions.length;
+  const averageCompletionRate = Math.round((totalAnswered / denominator) * 100);
+
+  const durations = responses
+    .map((r) => r.durationSeconds)
+    .filter((d): d is number => typeof d === "number" && Number.isFinite(d));
+
+  const averageDurationSeconds =
+    durations.length > 0
+      ? Math.round(durations.reduce((a, b) => a + b, 0) / durations.length)
+      : null;
+
+  return {
+    averageCompletionRate,
+    averageDurationSeconds,
+  };
+}
+
+export function formatDurationSeconds(
+  seconds: number | null | undefined
+): string {
+  if (seconds === null || seconds === undefined || !Number.isFinite(seconds)) {
+    return "—";
+  }
+  if (seconds < 60) return `${seconds}s`;
+  const mins = Math.floor(seconds / 60);
+  const secs = seconds % 60;
+  return secs > 0 ? `${mins}m ${secs}s` : `${mins}m`;
+}
+
+export function filterResponsesByDateRange(
+  responses: FormResponse[],
+  startDate: string,
+  endDate: string
+): FormResponse[] {
+  const startMs = startDate
+    ? new Date(`${startDate}T00:00:00.000Z`).getTime()
+    : null;
+  const endMs = endDate
+    ? new Date(`${endDate}T23:59:59.999Z`).getTime()
+    : null;
+
+  if (startMs === null && endMs === null) {
+    return responses;
+  }
+
+  return responses.filter((r) => {
+    const time = parseIsoTimestamp(r.submittedAt).getTime();
+    if (Number.isNaN(time)) return false;
+    if (startMs !== null && time < startMs) return false;
+    if (endMs !== null && time > endMs) return false;
+    return true;
+  });
+}
+
+export interface QuestionAnalyticsGroup {
+  key: string;
+  question: Question;
+  displayNumber: number;
+  versionNumbers: number[];
+  isHistoricalOnly: boolean;
+  hasMultipleVersions: boolean;
+  applicableResponses: FormResponse[];
+}
+
+/**
+ * Produces a deterministic compatibility signature for a question definition.
+ * Versions with identical type, title, options, and rating bounds can be
+ * aggregated together; incompatible changes split into separate groups.
+ */
+export function getQuestionCompatibilitySignature(question: Question): string {
+  return JSON.stringify({
+    type: question.type,
+    title: question.title.trim(),
+    options:
+      question.options?.map((opt) => ({
+        id: opt.id,
+        label: opt.label.trim(),
+      })) ?? null,
+    ratingConfig: question.ratingConfig
+      ? {
+          min: question.ratingConfig.min,
+          max: question.ratingConfig.max,
+        }
+      : null,
+  });
+}
+
+/**
+ * Builds version-aware, conditional-logic-aware question analytics groups
+ * across all responses' published versions.
+ */
+export function buildVersionAwareQuestionGroups(
+  currentQuestions: Question[],
+  currentLogic: LogicRule[],
+  responses: FormResponse[]
+): QuestionAnalyticsGroup[] {
+  if (responses.length === 0) {
+    return currentQuestions.map((question, idx) => ({
+      key: `${question.id}::${getQuestionCompatibilitySignature(question)}`,
+      question,
+      displayNumber: idx + 1,
+      versionNumbers: [],
+      isHistoricalOnly: false,
+      hasMultipleVersions: false,
+      applicableResponses: [],
+    }));
+  }
+
+  const currentIds = new Set(currentQuestions.map((q) => q.id));
+
+  interface InternalGroup {
+    key: string;
+    question: Question;
+    versionNumbers: Set<number>;
+    isHistoricalOnly: boolean;
+    applicableResponses: FormResponse[];
+  }
+
+  const groupsMap = new Map<string, InternalGroup>();
+  const keysByQuestionId = new Map<string, string[]>();
+
+  function ensureGroup(
+    question: Question,
+    isHistoricalOnly: boolean
+  ): InternalGroup {
+    const sig = getQuestionCompatibilitySignature(question);
+    const key = `${question.id}::${sig}`;
+    let group = groupsMap.get(key);
+    if (!group) {
+      group = {
+        key,
+        question,
+        versionNumbers: new Set<number>(),
+        isHistoricalOnly,
+        applicableResponses: [],
+      };
+      groupsMap.set(key, group);
+
+      const list = keysByQuestionId.get(question.id) ?? [];
+      list.push(key);
+      keysByQuestionId.set(question.id, list);
+    }
+    return group;
+  }
+
+  // Register current questions first to preserve current form ordering
+  for (const q of currentQuestions) {
+    ensureGroup(q, false);
+  }
+
+  // Walk each response using its own published version questions & logic
+  for (const response of responses) {
+    const rQuestions =
+      response.versionQuestions && response.versionQuestions.length > 0
+        ? response.versionQuestions
+        : currentQuestions;
+    const rLogic = response.versionLogic ?? currentLogic;
+
+    const answersMap = responseAnswersToRecord(response);
+    const reachableIndices =
+      rLogic.length > 0
+        ? getReachableQuestionIndices(rQuestions, rLogic, answersMap)
+        : rQuestions.map((_, i) => i);
+
+    for (const idx of reachableIndices) {
+      const q = rQuestions[idx];
+      if (!q) continue;
+      const group = ensureGroup(q, !currentIds.has(q.id));
+      if (
+        response.versionNumber !== null &&
+        response.versionNumber !== undefined
+      ) {
+        group.versionNumbers.add(response.versionNumber);
+      }
+      group.applicableResponses.push(response);
+    }
+  }
+
+  // Build final ordered list: current question IDs (and any older incompatible
+  // versions of those IDs), followed by deleted historical-only question IDs.
+  const orderedKeys: string[] = [];
+  const emittedIds = new Set<string>();
+
+  for (const q of currentQuestions) {
+    if (emittedIds.has(q.id)) continue;
+    emittedIds.add(q.id);
+    const keys = keysByQuestionId.get(q.id) ?? [];
+    for (const k of keys) orderedKeys.push(k);
+  }
+
+  for (const [qId, keys] of keysByQuestionId.entries()) {
+    if (emittedIds.has(qId)) continue;
+    emittedIds.add(qId);
+    for (const k of keys) orderedKeys.push(k);
+  }
+
+  const result: QuestionAnalyticsGroup[] = [];
+  let displayNum = 0;
+  for (const key of orderedKeys) {
+    const group = groupsMap.get(key);
+    if (!group) continue;
+    // Skip unreferenced historical variants with 0 responses if current exists
+    if (group.applicableResponses.length === 0 && group.isHistoricalOnly) {
+      continue;
+    }
+    // If a current question was modified across versions and has 0 responses on
+    // the new version while older versions have responses, keep both visible
+    displayNum += 1;
+    const siblingCount = (keysByQuestionId.get(group.question.id) ?? []).length;
+    result.push({
+      key: group.key,
+      question: group.question,
+      displayNumber: displayNum,
+      versionNumbers: Array.from(group.versionNumbers).sort((a, b) => a - b),
+      isHistoricalOnly: group.isHistoricalOnly,
+      hasMultipleVersions: siblingCount > 1,
+      applicableResponses: group.applicableResponses,
+    });
+  }
+
+  return result;
 }

@@ -52,7 +52,7 @@ export function ResponseList({
           variant="secondary"
           size="sm"
           onClick={onToggleSort}
-          className="w-fit"
+          className="w-full sm:w-fit"
         >
           <ArrowUpDown className="h-3.5 w-3.5" />
           <span>{sortOrder === "newest" ? "Newest first" : "Oldest first"}</span>
@@ -90,7 +90,7 @@ export function ResponseList({
                     variant="secondary"
                     size="sm"
                     onClick={() => onSelectResponse(response.id)}
-                    className="w-fit shrink-0"
+                    className="w-full sm:w-fit shrink-0"
                   >
                     <Eye className="h-3.5 w-3.5" />
                     <span>View response</span>

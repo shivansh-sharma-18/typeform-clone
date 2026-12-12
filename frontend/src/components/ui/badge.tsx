@@ -10,7 +10,7 @@ export interface BadgeProps {
 }
 
 const VARIANT_CLASSES: Record<BadgeVariant, string> = {
-  published: "bg-[#ECFDF3] text-success border-[#D1FAE5]",
+  published: "bg-success-subtle text-success border-success-border",
   draft: "bg-background text-secondary border-border",
   neutral: "bg-surface text-secondary border-border",
 };

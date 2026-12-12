@@ -1,6 +1,7 @@
 "use client";
 
 import { ArrowRight, ChevronDown, FileQuestion } from "lucide-react";
+import { cn } from "@/lib/utils";
 import type { Question, QuestionOption } from "@/types/form";
 import { OptionsEditor } from "./options-editor";
 import {
@@ -14,6 +15,7 @@ export interface QuestionEditorProps {
   onTitleChange: (questionId: string, title: string) => void;
   onDescriptionChange: (questionId: string, description: string) => void;
   onOptionsChange: (questionId: string, options: QuestionOption[]) => void;
+  className?: string;
 }
 
 export function QuestionEditor({
@@ -22,10 +24,16 @@ export function QuestionEditor({
   onTitleChange,
   onDescriptionChange,
   onOptionsChange,
+  className,
 }: QuestionEditorProps) {
   if (!question || questionNumber === null) {
     return (
-      <main className="flex flex-1 items-center justify-center bg-background p-6 sm:p-10">
+      <main
+        className={cn(
+          "flex min-w-0 flex-1 items-center justify-center bg-background p-4 sm:p-10",
+          className
+        )}
+      >
         <div className="max-w-sm rounded-xl border border-border bg-surface p-8 text-center">
           <div className="mx-auto flex h-10 w-10 items-center justify-center rounded-full border border-border bg-background text-secondary">
             <FileQuestion className="h-5 w-5" />
@@ -46,8 +54,13 @@ export function QuestionEditor({
   const TypeIcon = meta.icon;
 
   return (
-    <main className="flex flex-1 items-center justify-center overflow-y-auto bg-background p-5 sm:p-8 lg:p-12">
-      <div className="w-full max-w-2xl rounded-2xl border border-border bg-surface px-6 py-10 shadow-[0_2px_12px_rgba(0,0,0,0.03)] sm:px-12 sm:py-14">
+    <main
+      className={cn(
+        "flex min-w-0 flex-1 items-center justify-center overflow-y-auto bg-background p-4 sm:p-8 lg:p-12",
+        className
+      )}
+    >
+      <div className="w-full max-w-2xl rounded-2xl border border-border bg-surface px-5 py-7 shadow-[0_2px_12px_rgba(0,0,0,0.03)] sm:px-12 sm:py-14">
         {/* Question number + Type indicator */}
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-primary tabular-nums">
