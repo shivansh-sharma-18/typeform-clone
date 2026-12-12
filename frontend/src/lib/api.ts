@@ -15,9 +15,21 @@ import type {
   WelcomeScreenConfig,
 } from "@/types/form";
 
-const API_BASE_URL =
-  process.env.NEXT_PUBLIC_API_URL?.replace(/\/+$/, "") ||
-  "http://localhost:8000";
+export function resolveApiBaseUrl(
+  configuredUrl: string | undefined = process.env.NEXT_PUBLIC_API_URL,
+  nodeEnv: string | undefined = process.env.NODE_ENV
+): string {
+  const trimmed = configuredUrl?.trim().replace(/\/+$/, "");
+  if (trimmed) {
+    return trimmed;
+  }
+  if (nodeEnv === "production") {
+    return "";
+  }
+  return "http://localhost:8000";
+}
+
+const API_BASE_URL = resolveApiBaseUrl();
 
 let currentCsrfToken: string | null = null;
 let unauthorizedHandler: (() => void) | null = null;
