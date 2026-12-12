@@ -1,7 +1,9 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
+  BarChart3,
   Copy,
   ExternalLink,
   Link2,
@@ -35,6 +37,7 @@ export function FormListItem({
   onDelete,
   onCopyLink,
 }: FormListItemProps) {
+  const router = useRouter();
   const hasValidLink = form.status === "published" && Boolean(form.shareUrl);
 
   const menuItems: DropdownMenuItem[] = [
@@ -43,6 +46,12 @@ export function FormListItem({
       label: "Open form",
       icon: <ExternalLink className="h-3.5 w-3.5" />,
       onClick: () => onOpen(form),
+    },
+    {
+      id: "results",
+      label: "View results",
+      icon: <BarChart3 className="h-3.5 w-3.5" />,
+      onClick: () => router.push(`/forms/${form.id}/results`),
     },
     {
       id: "rename",
@@ -106,14 +115,18 @@ export function FormListItem({
             {form.status === "published" ? "Published" : "Draft"}
           </Badge>
 
-          <div className="min-w-28 whitespace-nowrap shrink-0 text-left sm:text-right">
+          <Link
+            href={`/forms/${form.id}/results`}
+            className="min-w-28 whitespace-nowrap shrink-0 text-left sm:text-right hover:underline underline-offset-4"
+            title="View form results"
+          >
             <span className="text-[13px] text-primary tabular-nums">
               {formatResponseCount(form.responseCount)}
             </span>{" "}
             <span className="text-xs text-secondary">
               {form.responseCount === 1 ? "response" : "responses"}
             </span>
-          </div>
+          </Link>
 
           <div className="hidden w-28 whitespace-nowrap shrink-0 text-right text-xs text-secondary md:block">
             Updated {formatUpdatedDate(form.updatedAt)}

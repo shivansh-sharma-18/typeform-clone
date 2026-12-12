@@ -1,3 +1,4 @@
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
@@ -180,3 +181,20 @@ def test_delete_form_cascades_responses(client: TestClient):
     assert del_res.status_code == 204
     assert client.get(f"/api/forms/{form_id}").status_code == 404
     assert client.get(f"/api/responses/{saved['id']}").status_code == 404
+
+
+def test_timestamps_include_utc_timezone(client: TestClient):
+    created = client.post("/api/forms", json=_sample_form_payload()).json()
+    for field in ("created_at", "updated_at"):
+        raw = created[field]
+        assert raw.endswith("Z") or raw.endswith("+00:00")
+        parsed = datetime.fromisoformat(raw)
+        assert parsed.tzinfo == timezone.utc
+
+    saved = client.post(
+        f"/api/forms/{created['id']}/responses",
+        json={"answers": [{"questionId": "q-1", "value": "Alex"}]},
+    ).json()
+    raw_sub = saved["submitted_at"]
+    assert raw_sub.endswith("Z") or raw_sub.endswith("+00:00")
+    assert datetime.fromisoformat(raw_sub).tzinfo == timezone.utc

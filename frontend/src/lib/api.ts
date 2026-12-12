@@ -1,4 +1,9 @@
-import type { FormStatus, FormSummary, Question } from "@/types/form";
+import type {
+  FormResponse,
+  FormStatus,
+  FormSummary,
+  Question,
+} from "@/types/form";
 
 const API_BASE_URL =
   process.env.NEXT_PUBLIC_API_URL?.replace(/\/+$/, "") ||
@@ -32,6 +37,15 @@ interface BackendResponseRead {
   form_id: string;
   answers: Array<{ questionId: string; value: unknown }>;
   submitted_at: string;
+}
+
+function mapBackendResponse(raw: BackendResponseRead): FormResponse {
+  return {
+    id: raw.id,
+    formId: raw.form_id,
+    answers: raw.answers ?? [],
+    submittedAt: raw.submitted_at,
+  };
 }
 
 function mapBackendForm(raw: BackendFormRead): FormSummary {
@@ -178,4 +192,22 @@ export async function submitFormResponseApi(
       body: JSON.stringify({ answers }),
     }
   );
+}
+
+export async function fetchFormResponsesApi(
+  formId: string
+): Promise<FormResponse[]> {
+  const rows = await request<BackendResponseRead[]>(
+    `/api/forms/${encodeURIComponent(formId)}/responses`
+  );
+  return rows.map(mapBackendResponse);
+}
+
+export async function fetchResponseByIdApi(
+  responseId: string
+): Promise<FormResponse> {
+  const row = await request<BackendResponseRead>(
+    `/api/responses/${encodeURIComponent(responseId)}`
+  );
+  return mapBackendResponse(row);
 }

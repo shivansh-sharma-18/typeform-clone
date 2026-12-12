@@ -54,3 +54,15 @@ export interface Workspace {
   name: string;
   plan: string;
 }
+
+export interface FormAnswer {
+  questionId: string;
+  value: unknown;
+}
+
+export interface FormResponse {
+  id: string;
+  formId: string;
+  answers: FormAnswer[];
+  submittedAt: string;
+}

@@ -4,6 +4,7 @@ import Link from "next/link";
 import {
   AlertCircle,
   ArrowLeft,
+  BarChart3,
   CheckCircle2,
   Eye,
   Loader2,
@@ -16,6 +17,7 @@ import type { FormStatus } from "@/types/form";
 export type SaveStatus = "saved" | "saving" | "error";
 
 export interface BuilderHeaderProps {
+  formId: string;
   title: string;
   onTitleChange: (nextTitle: string) => void;
   status: FormStatus;
@@ -26,6 +28,7 @@ export interface BuilderHeaderProps {
 }
 
 export function BuilderHeader({
+  formId,
   title,
   onTitleChange,
   status,
@@ -89,6 +92,14 @@ export function BuilderHeader({
               </>
             )}
           </div>
+
+          <Link
+            href={`/forms/${formId}/results`}
+            className="inline-flex h-8 items-center gap-1.5 rounded-md border border-border bg-surface px-3 text-[13px] font-medium text-primary transition-colors hover:bg-hover"
+          >
+            <BarChart3 className="h-3.5 w-3.5" />
+            <span className="hidden sm:inline">Results</span>
+          </Link>
 
           <Button variant="secondary" size="sm" onClick={onPreview}>
             <Eye className="h-3.5 w-3.5" />

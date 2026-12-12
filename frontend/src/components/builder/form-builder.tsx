@@ -230,6 +230,7 @@ export function FormBuilder({ initialForm }: FormBuilderProps) {
   return (
     <div className="flex min-h-screen flex-col bg-background lg:h-screen lg:overflow-hidden">
       <BuilderHeader
+        formId={initialForm.id}
         title={title}
         onTitleChange={handleTitleChange}
         status={status}
