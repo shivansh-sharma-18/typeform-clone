@@ -1,24 +1,38 @@
 "use client";
 
 import Link from "next/link";
-import { ArrowLeft, CheckCircle2, Eye, Upload } from "lucide-react";
-import { toast } from "sonner";
+import {
+  AlertCircle,
+  ArrowLeft,
+  CheckCircle2,
+  Eye,
+  Loader2,
+  Upload,
+} from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import type { FormStatus } from "@/types/form";
+
+export type SaveStatus = "saved" | "saving" | "error";
 
 export interface BuilderHeaderProps {
   title: string;
   onTitleChange: (nextTitle: string) => void;
   status: FormStatus;
+  saveStatus: SaveStatus;
+  isPublishing: boolean;
   onPreview: () => void;
+  onPublish: () => void;
 }
 
 export function BuilderHeader({
   title,
   onTitleChange,
   status,
+  saveStatus,
+  isPublishing,
   onPreview,
+  onPublish,
 }: BuilderHeaderProps) {
   return (
     <header className="shrink-0 border-b border-border bg-surface">
@@ -57,12 +71,23 @@ export function BuilderHeader({
 
         {/* Right: Save indicator + Preview + Publish */}
         <div className="flex shrink-0 items-center gap-2 sm:gap-2.5">
-          <div
-            className="hidden items-center gap-1.5 text-xs text-secondary lg:flex mr-1"
-            title="Changes are stored in local component state only"
-          >
-            <CheckCircle2 className="h-3.5 w-3.5 text-success" />
-            <span>Saved locally</span>
+          <div className="hidden items-center gap-1.5 text-xs text-secondary lg:flex mr-1">
+            {saveStatus === "saving" ? (
+              <>
+                <Loader2 className="h-3.5 w-3.5 animate-spin text-secondary" />
+                <span>Saving...</span>
+              </>
+            ) : saveStatus === "error" ? (
+              <>
+                <AlertCircle className="h-3.5 w-3.5 text-error" />
+                <span className="text-error">Save failed</span>
+              </>
+            ) : (
+              <>
+                <CheckCircle2 className="h-3.5 w-3.5 text-success" />
+                <span>Saved</span>
+              </>
+            )}
           </div>
 
           <Button variant="secondary" size="sm" onClick={onPreview}>
@@ -73,12 +98,17 @@ export function BuilderHeader({
           <Button
             variant="primary"
             size="sm"
-            onClick={() =>
-              toast.info("Publishing will be available once backend is connected.")
-            }
+            onClick={onPublish}
+            disabled={isPublishing}
           >
             <Upload className="h-3.5 w-3.5" />
-            <span>Publish</span>
+            <span>
+              {isPublishing
+                ? "Publishing..."
+                : status === "published"
+                  ? "Published"
+                  : "Publish"}
+            </span>
           </Button>
         </div>
       </div>

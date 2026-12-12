@@ -2,14 +2,16 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { ArrowLeft, FileText, FileWarning } from "lucide-react";
+import { AlertCircle, ArrowLeft, FileText, FileWarning, RefreshCw } from "lucide-react";
 import { useForms } from "@/components/providers/forms-provider";
+import { Button } from "@/components/ui/button";
 import {
   buildSubmissionPayload,
   submitFormResponse,
   validateQuestionAnswer,
   type FormSubmissionPayload,
 } from "@/lib/respondent-submission";
+import type { FormSummary } from "@/types/form";
 import { QuestionScreen } from "./question-screen";
 import { RespondentProgress } from "./respondent-progress";
 import { ThankYouScreen } from "./thank-you-screen";
@@ -18,8 +20,13 @@ import { WelcomeScreen } from "./welcome-screen";
 type RespondentStage = "welcome" | "questions" | "thank-you";
 
 export function RespondentView({ formId }: { formId: string }) {
-  const { getFormById } = useForms();
-  const form = getFormById(formId);
+  const { getFormById, loadFormById, refreshForms } = useForms();
+  const cachedForm = getFormById(formId);
+
+  const [form, setForm] = useState<FormSummary | null>(cachedForm ?? null);
+  const [isLoading, setIsLoading] = useState(!cachedForm);
+  const [notFound, setNotFound] = useState(false);
+  const [loadError, setLoadError] = useState<string | null>(null);
 
   const [stage, setStage] = useState<RespondentStage>("welcome");
   const [currentIndex, setCurrentIndex] = useState(0);
@@ -29,6 +36,58 @@ export function RespondentView({ formId }: { formId: string }) {
   const [submission, setSubmission] = useState<FormSubmissionPayload | null>(
     null
   );
+
+  const fetchPublicForm = useCallback(async () => {
+    setIsLoading(true);
+    setLoadError(null);
+    setNotFound(false);
+    try {
+      const loaded = await loadFormById(formId);
+      if (!loaded) {
+        setNotFound(true);
+        setForm(null);
+      } else {
+        setForm(loaded);
+      }
+    } catch (err) {
+      setLoadError(
+        err instanceof Error ? err.message : "Unable to load this form."
+      );
+    } finally {
+      setIsLoading(false);
+    }
+  }, [formId, loadFormById]);
+
+  useEffect(() => {
+    let cancelled = false;
+    loadFormById(formId)
+      .then((loaded) => {
+        if (cancelled) return;
+        if (!loaded) {
+          setNotFound(true);
+          setForm(null);
+        } else {
+          setNotFound(false);
+          setForm(loaded);
+        }
+        setLoadError(null);
+      })
+      .catch((err) => {
+        if (cancelled) return;
+        setLoadError(
+          err instanceof Error ? err.message : "Unable to load this form."
+        );
+      })
+      .finally(() => {
+        if (!cancelled) {
+          setIsLoading(false);
+        }
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [formId, loadFormById]);
 
   const questions = useMemo(() => form?.questions ?? [], [form]);
   const totalQuestions = questions.length;
@@ -70,6 +129,13 @@ export function RespondentView({ formId }: { formId: string }) {
       const result = await submitFormResponse(payload);
       setSubmission(result);
       setStage("thank-you");
+      void refreshForms();
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : "Failed to submit your response. Please try again."
+      );
     } finally {
       setIsSubmitting(false);
     }
@@ -80,6 +146,7 @@ export function RespondentView({ formId }: { formId: string }) {
     form,
     isSubmitting,
     questions,
+    refreshForms,
     totalQuestions,
   ]);
 
@@ -134,7 +201,45 @@ export function RespondentView({ formId }: { formId: string }) {
     totalQuestions,
   ]);
 
-  if (!form) {
+  if (isLoading && !form) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-background text-sm text-secondary">
+        Loading form...
+      </div>
+    );
+  }
+
+  if (loadError && !form) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-background px-6 py-12">
+        <div className="w-full max-w-md rounded-2xl border border-border bg-surface p-8 text-center">
+          <div className="mx-auto flex h-11 w-11 items-center justify-center rounded-full border border-error/30 bg-[#FEF2F2] text-error">
+            <AlertCircle className="h-5 w-5" />
+          </div>
+          <h1 className="mt-4 text-lg font-semibold tracking-tight text-primary">
+            Unable to load form
+          </h1>
+          <p className="mt-2 text-sm leading-relaxed text-secondary">
+            {loadError}
+          </p>
+          <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
+            <Button onClick={() => void fetchPublicForm()}>
+              <RefreshCw className="h-4 w-4" />
+              <span>Retry</span>
+            </Button>
+            <Link
+              href="/"
+              className="inline-flex h-9 items-center justify-center rounded-lg border border-border bg-surface px-4 text-sm font-medium text-primary hover:bg-hover"
+            >
+              Back to workspace
+            </Link>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  if (notFound || !form) {
     return (
       <div className="flex min-h-screen items-center justify-center bg-background px-6 py-12">
         <div className="w-full max-w-md rounded-2xl border border-border bg-surface p-8 text-center">
@@ -200,9 +305,12 @@ export function RespondentView({ formId }: { formId: string }) {
     return (
       <WelcomeScreen
         title={form.title || "Untitled form"}
-        description={`Please take a moment to answer ${totalQuestions} ${
-          totalQuestions === 1 ? "question" : "questions"
-        }.`}
+        description={
+          form.description?.trim() ||
+          `Please take a moment to answer ${totalQuestions} ${
+            totalQuestions === 1 ? "question" : "questions"
+          }.`
+        }
         questionCount={totalQuestions}
         onStart={handleStart}
       />

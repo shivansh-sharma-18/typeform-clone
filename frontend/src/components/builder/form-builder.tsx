@@ -1,16 +1,17 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { useForms } from "@/components/providers/forms-provider";
 import type {
+  FormStatus,
   FormSummary,
   Question,
   QuestionOption,
   QuestionType,
   RatingConfig,
 } from "@/types/form";
-import { BuilderHeader } from "./builder-header";
+import { BuilderHeader, type SaveStatus } from "./builder-header";
 import { FormPreview } from "./form-preview";
 import { QuestionEditor } from "./question-editor";
 import { QuestionListSidebar } from "./question-list-sidebar";
@@ -27,17 +28,71 @@ export interface FormBuilderProps {
 }
 
 export function FormBuilder({ initialForm }: FormBuilderProps) {
-  const { updateForm } = useForms();
+  const { saveForm } = useForms();
   const [title, setTitle] = useState(initialForm.title);
+  const [status, setStatus] = useState<FormStatus>(initialForm.status);
   const [questions, setQuestions] = useState<Question[]>(initialForm.questions);
   const [selectedQuestionId, setSelectedQuestionId] = useState<string | null>(
     initialForm.questions[0]?.id ?? null
   );
 
+  const [saveStatus, setSaveStatus] = useState<SaveStatus>("saved");
+  const [isPublishing, setIsPublishing] = useState(false);
   const [isPreviewMode, setIsPreviewMode] = useState(false);
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
   const [questionToDelete, setQuestionToDelete] = useState<Question | null>(
     null
+  );
+
+  const saveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const saveSequenceRef = useRef(0);
+
+  useEffect(() => {
+    return () => {
+      if (saveTimerRef.current) {
+        clearTimeout(saveTimerRef.current);
+      }
+    };
+  }, []);
+
+  const persistChanges = useCallback(
+    (nextTitle: string, nextQuestions: Question[], immediate = false) => {
+      const trimmedTitle = nextTitle.trim() || "Untitled form";
+      if (saveTimerRef.current) {
+        clearTimeout(saveTimerRef.current);
+      }
+
+      const seq = ++saveSequenceRef.current;
+      setSaveStatus("saving");
+
+      const runSave = async () => {
+        try {
+          await saveForm(initialForm.id, {
+            title: trimmedTitle,
+            questions: nextQuestions,
+          });
+          if (seq === saveSequenceRef.current) {
+            setSaveStatus("saved");
+          }
+        } catch (err) {
+          if (seq === saveSequenceRef.current) {
+            setSaveStatus("error");
+            toast.error(
+              err instanceof Error ? err.message : "Failed to save changes."
+            );
+          }
+        }
+      };
+
+      if (immediate) {
+        void runSave();
+      } else {
+        saveTimerRef.current = setTimeout(() => {
+          void runSave();
+        }, 400);
+      }
+    },
+    [initialForm.id, saveForm]
   );
 
   const selectedIndex = useMemo(() => {
@@ -54,31 +109,18 @@ export function FormBuilder({ initialForm }: FormBuilderProps) {
     return idx >= 0 ? idx + 1 : null;
   }, [questions, questionToDelete]);
 
-  function syncQuestions(nextQuestions: Question[]) {
-    setQuestions(nextQuestions);
-    updateForm(initialForm.id, (current) => ({
-      ...current,
-      questions: nextQuestions,
-      questionCount: nextQuestions.length,
-      updatedAt: new Date().toISOString(),
-    }));
-  }
-
   function handleTitleChange(nextTitle: string) {
     setTitle(nextTitle);
-    updateForm(initialForm.id, (current) => ({
-      ...current,
-      title: nextTitle,
-      updatedAt: new Date().toISOString(),
-    }));
+    persistChanges(nextTitle, questions, false);
   }
 
   function handleAddQuestion(type: QuestionType) {
     const newQuestion = createQuestionFromType(type);
     const nextQuestions = [...questions, newQuestion];
-    syncQuestions(nextQuestions);
+    setQuestions(nextQuestions);
     setSelectedQuestionId(newQuestion.id);
     setIsAddModalOpen(false);
+    persistChanges(title, nextQuestions, true);
     toast.success(`Added ${QUESTION_TYPE_META[type].label} question`);
   }
 
@@ -89,8 +131,9 @@ export function FormBuilder({ initialForm }: FormBuilderProps) {
     const copy = duplicateQuestion(questions[sourceIndex]);
     const nextQuestions = [...questions];
     nextQuestions.splice(sourceIndex + 1, 0, copy);
-    syncQuestions(nextQuestions);
+    setQuestions(nextQuestions);
     setSelectedQuestionId(copy.id);
+    persistChanges(title, nextQuestions, true);
     toast.success("Question duplicated");
   }
 
@@ -102,7 +145,7 @@ export function FormBuilder({ initialForm }: FormBuilderProps) {
     }
 
     const nextQuestions = questions.filter((q) => q.id !== questionId);
-    syncQuestions(nextQuestions);
+    setQuestions(nextQuestions);
     setQuestionToDelete(null);
 
     if (selectedQuestionId === questionId) {
@@ -114,6 +157,7 @@ export function FormBuilder({ initialForm }: FormBuilderProps) {
       }
     }
 
+    persistChanges(title, nextQuestions, true);
     toast.success("Question deleted");
   }
 
@@ -131,16 +175,46 @@ export function FormBuilder({ initialForm }: FormBuilderProps) {
     const nextQuestions = [...questions];
     const [moved] = nextQuestions.splice(fromIndex, 1);
     nextQuestions.splice(toIndex, 0, moved);
-    syncQuestions(nextQuestions);
+    setQuestions(nextQuestions);
+    persistChanges(title, nextQuestions, true);
   }
 
   function updateSingleQuestion(
     questionId: string,
-    updater: (q: Question) => Question
+    updater: (q: Question) => Question,
+    immediate = false
   ) {
-    syncQuestions(
-      questions.map((q) => (q.id === questionId ? updater(q) : q))
+    const nextQuestions = questions.map((q) =>
+      q.id === questionId ? updater(q) : q
     );
+    setQuestions(nextQuestions);
+    persistChanges(title, nextQuestions, immediate);
+  }
+
+  async function handlePublish() {
+    if (isPublishing) return;
+    setIsPublishing(true);
+    const nextStatus: FormStatus =
+      status === "published" ? "draft" : "published";
+    try {
+      const updated = await saveForm(initialForm.id, {
+        title: title.trim() || "Untitled form",
+        questions,
+        status: nextStatus,
+      });
+      setStatus(updated.status);
+      toast.success(
+        updated.status === "published"
+          ? "Form published and ready to share"
+          : "Form reverted to draft"
+      );
+    } catch (err) {
+      toast.error(
+        err instanceof Error ? err.message : "Failed to update publish status."
+      );
+    } finally {
+      setIsPublishing(false);
+    }
   }
 
   if (isPreviewMode) {
@@ -158,8 +232,11 @@ export function FormBuilder({ initialForm }: FormBuilderProps) {
       <BuilderHeader
         title={title}
         onTitleChange={handleTitleChange}
-        status={initialForm.status}
+        status={status}
+        saveStatus={saveStatus}
+        isPublishing={isPublishing}
         onPreview={() => setIsPreviewMode(true)}
+        onPublish={() => void handlePublish()}
       />
 
       <div className="flex flex-1 flex-col lg:min-h-0 lg:flex-row">
@@ -191,7 +268,11 @@ export function FormBuilder({ initialForm }: FormBuilderProps) {
           question={selectedQuestion}
           questionNumber={selectedIndex >= 0 ? selectedIndex + 1 : null}
           onToggleRequired={(id) =>
-            updateSingleQuestion(id, (q) => ({ ...q, required: !q.required }))
+            updateSingleQuestion(
+              id,
+              (q) => ({ ...q, required: !q.required }),
+              true
+            )
           }
           onDescriptionChange={(id, description) =>
             updateSingleQuestion(id, (q) => ({ ...q, description }))

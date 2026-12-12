@@ -1,15 +1,117 @@
 "use client";
 
+import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import { ArrowLeft, FileWarning } from "lucide-react";
+import { AlertCircle, ArrowLeft, FileWarning, RefreshCw } from "lucide-react";
 import { useForms } from "@/components/providers/forms-provider";
+import { Button } from "@/components/ui/button";
+import type { FormSummary } from "@/types/form";
 import { FormBuilder } from "./form-builder";
 
 export function EditFormView({ formId }: { formId: string }) {
-  const { getFormById } = useForms();
-  const form = getFormById(formId);
+  const { getFormById, loadFormById } = useForms();
+  const cachedForm = getFormById(formId);
 
-  if (!form) {
+  const [fetchedForm, setFetchedForm] = useState<FormSummary | null>(
+    cachedForm ?? null
+  );
+  const [isLoading, setIsLoading] = useState(!cachedForm);
+  const [notFound, setNotFound] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const fetchForm = useCallback(async () => {
+    setIsLoading(true);
+    setError(null);
+    setNotFound(false);
+    try {
+      const form = await loadFormById(formId);
+      if (!form) {
+        setNotFound(true);
+        setFetchedForm(null);
+      } else {
+        setFetchedForm(form);
+      }
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : "Unable to load form from server."
+      );
+    } finally {
+      setIsLoading(false);
+    }
+  }, [formId, loadFormById]);
+
+  useEffect(() => {
+    let cancelled = false;
+    loadFormById(formId)
+      .then((form) => {
+        if (cancelled) return;
+        if (!form) {
+          setNotFound(true);
+          setFetchedForm(null);
+        } else {
+          setNotFound(false);
+          setFetchedForm(form);
+        }
+        setError(null);
+      })
+      .catch((err) => {
+        if (cancelled) return;
+        setError(
+          err instanceof Error
+            ? err.message
+            : "Unable to load form from server."
+        );
+      })
+      .finally(() => {
+        if (!cancelled) {
+          setIsLoading(false);
+        }
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [formId, loadFormById]);
+
+  if (isLoading && !fetchedForm) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-background text-sm text-secondary">
+        Loading form builder...
+      </div>
+    );
+  }
+
+  if (error && !fetchedForm) {
+    return (
+      <div className="min-h-screen bg-background px-4 py-16 sm:px-6">
+        <div className="mx-auto max-w-md rounded-xl border border-border bg-surface p-8 text-center">
+          <div className="mx-auto flex h-11 w-11 items-center justify-center rounded-full border border-error/30 bg-[#FEF2F2] text-error">
+            <AlertCircle className="h-5 w-5" />
+          </div>
+          <h1 className="mt-4 text-lg font-semibold tracking-tight text-primary">
+            Failed to load form
+          </h1>
+          <p className="mt-2 text-[13px] leading-relaxed text-secondary">
+            {error}
+          </p>
+          <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
+            <Button onClick={() => void fetchForm()}>
+              <RefreshCw className="h-4 w-4" />
+              <span>Retry</span>
+            </Button>
+            <Link
+              href="/"
+              className="inline-flex h-9 items-center justify-center rounded-lg border border-border bg-surface px-4 text-sm font-medium text-primary hover:bg-hover"
+            >
+              Back to workspace
+            </Link>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  if (notFound || !fetchedForm) {
     return (
       <div className="min-h-screen bg-background px-4 py-16 sm:px-6">
         <div className="mx-auto max-w-md rounded-xl border border-border bg-surface p-8 text-center">
@@ -25,7 +127,7 @@ export function EditFormView({ formId }: { formId: string }) {
             <code className="rounded border border-border bg-background px-1.5 py-0.5 font-mono text-xs text-primary">
               {formId}
             </code>{" "}
-            was found in the current workspace session.
+            exists in the database.
           </p>
 
           <Link
@@ -40,5 +142,5 @@ export function EditFormView({ formId }: { formId: string }) {
     );
   }
 
-  return <FormBuilder key={form.id} initialForm={form} />;
+  return <FormBuilder key={fetchedForm.id} initialForm={fetchedForm} />;
 }

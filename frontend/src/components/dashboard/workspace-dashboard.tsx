@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import { FileText, Plus, Search } from "lucide-react";
+import { AlertCircle, FileText, Plus, RefreshCw, Search } from "lucide-react";
 import { toast } from "sonner";
 import { useForms } from "@/components/providers/forms-provider";
 import { Button } from "@/components/ui/button";
@@ -21,8 +21,16 @@ type StatusFilter = "all" | FormStatus;
 
 export function WorkspaceDashboard() {
   const router = useRouter();
-  const { forms, createForm, renameForm, duplicateForm, deleteForm } =
-    useForms();
+  const {
+    forms,
+    isLoading,
+    error,
+    refreshForms,
+    createForm,
+    renameForm,
+    duplicateForm,
+    deleteForm,
+  } = useForms();
 
   const [activeWorkspace, setActiveWorkspace] = useState<Workspace>(
     MOCK_WORKSPACES[0]
@@ -49,31 +57,54 @@ export function WorkspaceDashboard() {
     router.push(`/forms/${form.id}/edit`);
   }
 
-  function handleCreateForm(title: string) {
-    const newForm = createForm(title);
-    setIsCreateOpen(false);
-    toast.success(`Created "${title}" (local preview)`);
-    router.push(`/forms/${newForm.id}/edit`);
-  }
-
-  function handleRenameForm(formId: string, newTitle: string) {
-    renameForm(formId, newTitle);
-    setFormToRename(null);
-    toast.success(`Renamed form to "${newTitle}"`);
-  }
-
-  function handleDuplicateForm(form: FormSummary) {
-    const duplicated = duplicateForm(form.id);
-    if (duplicated) {
-      toast.success(`Duplicated "${form.title}" as a draft`);
+  async function handleCreateForm(title: string) {
+    try {
+      const newForm = await createForm(title);
+      setIsCreateOpen(false);
+      toast.success(`Created "${title}"`);
+      router.push(`/forms/${newForm.id}/edit`);
+    } catch (err) {
+      toast.error(
+        err instanceof Error ? err.message : "Failed to create form."
+      );
     }
   }
 
-  function handleDeleteForm(formId: string) {
-    const deleted = deleteForm(formId);
-    setFormToDelete(null);
-    if (deleted) {
-      toast.success(`Deleted "${deleted.title}"`);
+  async function handleRenameForm(formId: string, newTitle: string) {
+    try {
+      await renameForm(formId, newTitle);
+      setFormToRename(null);
+      toast.success(`Renamed form to "${newTitle}"`);
+    } catch (err) {
+      toast.error(
+        err instanceof Error ? err.message : "Failed to rename form."
+      );
+    }
+  }
+
+  async function handleDuplicateForm(form: FormSummary) {
+    try {
+      await duplicateForm(form.id);
+      toast.success(`Duplicated "${form.title}" as a draft`);
+    } catch (err) {
+      toast.error(
+        err instanceof Error ? err.message : "Failed to duplicate form."
+      );
+    }
+  }
+
+  async function handleDeleteForm(formId: string) {
+    const target = forms.find((item) => item.id === formId);
+    try {
+      await deleteForm(formId);
+      setFormToDelete(null);
+      if (target) {
+        toast.success(`Deleted "${target.title}"`);
+      }
+    } catch (err) {
+      toast.error(
+        err instanceof Error ? err.message : "Failed to delete form."
+      );
     }
   }
 
@@ -160,12 +191,51 @@ export function WorkspaceDashboard() {
           </div>
         </div>
 
+        {/* Error banner */}
+        {error && (
+          <div
+            role="alert"
+            className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-error/30 bg-[#FEF2F2] px-4 py-3 text-sm text-error"
+          >
+            <div className="flex items-center gap-2">
+              <AlertCircle className="h-4 w-4 shrink-0" />
+              <span>{error}</span>
+            </div>
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={() => void refreshForms()}
+            >
+              <RefreshCw className="h-3.5 w-3.5" />
+              <span>Retry</span>
+            </Button>
+          </div>
+        )}
+
         {/* Form listing */}
         <section
           aria-label="Workspace forms"
           className="mt-4 overflow-visible rounded-xl border border-border bg-surface"
         >
-          {filteredForms.length > 0 ? (
+          {isLoading ? (
+            <div className="divide-y divide-border">
+              {[1, 2, 3].map((row) => (
+                <div
+                  key={row}
+                  className="flex items-center justify-between px-5 py-4 animate-pulse"
+                >
+                  <div className="flex items-center gap-3.5">
+                    <div className="h-8 w-8 rounded-lg bg-hover" />
+                    <div className="space-y-1.5">
+                      <div className="h-4 w-44 rounded bg-hover" />
+                      <div className="h-3 w-20 rounded bg-hover" />
+                    </div>
+                  </div>
+                  <div className="h-5 w-24 rounded-full bg-hover" />
+                </div>
+              ))}
+            </div>
+          ) : filteredForms.length > 0 ? (
             <div className="divide-y divide-border">
               {filteredForms.map((form) => (
                 <FormListItem

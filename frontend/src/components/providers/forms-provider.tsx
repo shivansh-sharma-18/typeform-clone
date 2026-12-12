@@ -4,12 +4,21 @@ import {
   createContext,
   useCallback,
   useContext,
+  useEffect,
   useMemo,
   useState,
   type ReactNode,
 } from "react";
-import { INITIAL_MOCK_FORMS } from "@/data/mock-forms";
-import type { FormSummary } from "@/types/form";
+import {
+  ApiError,
+  createFormApi,
+  deleteFormApi,
+  duplicateFormApi,
+  fetchFormById,
+  fetchForms,
+  updateFormApi,
+} from "@/lib/api";
+import type { FormStatus, FormSummary, Question } from "@/types/form";
 
 const ACCENT_PALETTE = [
   "#262627",
@@ -19,108 +28,148 @@ const ACCENT_PALETTE = [
   "#7C3AED",
 ];
 
+export interface SaveFormPayload {
+  title?: string;
+  description?: string | null;
+  status?: FormStatus;
+  accentColor?: string;
+  questions?: Question[];
+}
+
 interface FormsContextValue {
   forms: FormSummary[];
+  isLoading: boolean;
+  error: string | null;
+  refreshForms: () => Promise<void>;
   getFormById: (formId: string) => FormSummary | undefined;
-  createForm: (title: string) => FormSummary;
-  renameForm: (formId: string, newTitle: string) => void;
-  duplicateForm: (formId: string) => FormSummary | null;
-  deleteForm: (formId: string) => FormSummary | null;
-  updateForm: (
-    formId: string,
-    updater: (form: FormSummary) => FormSummary
-  ) => void;
+  loadFormById: (formId: string) => Promise<FormSummary | null>;
+  createForm: (title: string) => Promise<FormSummary>;
+  renameForm: (formId: string, newTitle: string) => Promise<FormSummary>;
+  duplicateForm: (formId: string) => Promise<FormSummary>;
+  deleteForm: (formId: string) => Promise<void>;
+  saveForm: (formId: string, payload: SaveFormPayload) => Promise<FormSummary>;
 }
 
 const FormsContext = createContext<FormsContextValue | null>(null);
 
 export function FormsProvider({ children }: { children: ReactNode }) {
-  // Shared in-memory React state across dashboard and builder routes.
-  // Backend persistence (FastAPI + SQLite) will replace this in a later module.
-  const [forms, setForms] = useState<FormSummary[]>(INITIAL_MOCK_FORMS);
+  const [forms, setForms] = useState<FormSummary[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  const refreshForms = useCallback(async () => {
+    setIsLoading(true);
+    setError(null);
+    try {
+      const data = await fetchForms();
+      setForms(data);
+    } catch (err) {
+      const message =
+        err instanceof Error ? err.message : "Failed to load forms.";
+      setError(message);
+    } finally {
+      setIsLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+    fetchForms()
+      .then((data) => {
+        if (!cancelled) {
+          setForms(data);
+          setError(null);
+        }
+      })
+      .catch((err) => {
+        if (!cancelled) {
+          setError(
+            err instanceof Error ? err.message : "Failed to load forms."
+          );
+        }
+      })
+      .finally(() => {
+        if (!cancelled) {
+          setIsLoading(false);
+        }
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   const getFormById = useCallback(
     (formId: string) => forms.find((item) => item.id === formId),
     [forms]
   );
 
+  const loadFormById = useCallback(
+    async (formId: string): Promise<FormSummary | null> => {
+      try {
+        const fetched = await fetchFormById(formId);
+        setForms((prev) => {
+          const exists = prev.some((item) => item.id === fetched.id);
+          return exists
+            ? prev.map((item) => (item.id === fetched.id ? fetched : item))
+            : [fetched, ...prev];
+        });
+        return fetched;
+      } catch (err) {
+        if (err instanceof ApiError && err.status === 404) {
+          return null;
+        }
+        throw err;
+      }
+    },
+    []
+  );
+
   const createForm = useCallback(
-    (title: string): FormSummary => {
-      const now = new Date().toISOString();
-      const newForm: FormSummary = {
-        id: `frm-${crypto.randomUUID().slice(0, 8)}`,
+    async (title: string): Promise<FormSummary> => {
+      const created = await createFormApi({
         title,
-        status: "draft",
-        responseCount: 0,
-        updatedAt: now,
-        createdAt: now,
-        questionCount: 0,
         accentColor: ACCENT_PALETTE[forms.length % ACCENT_PALETTE.length],
         questions: [],
-      };
-
-      setForms((prev) => [newForm, ...prev]);
-      return newForm;
+      });
+      setForms((prev) => [created, ...prev]);
+      return created;
     },
     [forms.length]
   );
 
-  const renameForm = useCallback((formId: string, newTitle: string) => {
-    setForms((prev) =>
-      prev.map((item) =>
-        item.id === formId
-          ? { ...item, title: newTitle, updatedAt: new Date().toISOString() }
-          : item
-      )
-    );
-  }, []);
+  const renameForm = useCallback(
+    async (formId: string, newTitle: string): Promise<FormSummary> => {
+      const updated = await updateFormApi(formId, { title: newTitle });
+      setForms((prev) =>
+        prev.map((item) => (item.id === formId ? updated : item))
+      );
+      return updated;
+    },
+    []
+  );
 
   const duplicateForm = useCallback(
-    (formId: string): FormSummary | null => {
-      const source = forms.find((item) => item.id === formId);
-      if (!source) return null;
-
-      const now = new Date().toISOString();
-      const duplicated: FormSummary = {
-        ...source,
-        id: `frm-${crypto.randomUUID().slice(0, 8)}`,
-        title: `Copy of ${source.title}`,
-        status: "draft",
-        responseCount: 0,
-        shareUrl: undefined,
-        createdAt: now,
-        updatedAt: now,
-        questions: source.questions.map((question) => ({
-          ...question,
-          id: `q-${crypto.randomUUID().slice(0, 8)}`,
-          options: question.options?.map((opt) => ({
-            ...opt,
-            id: `opt-${crypto.randomUUID().slice(0, 8)}`,
-          })),
-        })),
-      };
-
+    async (formId: string): Promise<FormSummary> => {
+      const duplicated = await duplicateFormApi(formId);
       setForms((prev) => [duplicated, ...prev]);
       return duplicated;
     },
-    [forms]
+    []
   );
 
-  const deleteForm = useCallback(
-    (formId: string): FormSummary | null => {
-      const target = forms.find((item) => item.id === formId) ?? null;
-      if (!target) return null;
-      setForms((prev) => prev.filter((item) => item.id !== formId));
-      return target;
-    },
-    [forms]
-  );
+  const deleteForm = useCallback(async (formId: string): Promise<void> => {
+    await deleteFormApi(formId);
+    setForms((prev) => prev.filter((item) => item.id !== formId));
+  }, []);
 
-  const updateForm = useCallback(
-    (formId: string, updater: (form: FormSummary) => FormSummary) => {
+  const saveForm = useCallback(
+    async (formId: string, payload: SaveFormPayload): Promise<FormSummary> => {
+      const updated = await updateFormApi(formId, payload);
       setForms((prev) =>
-        prev.map((item) => (item.id === formId ? updater(item) : item))
+        prev.map((item) => (item.id === formId ? updated : item))
       );
+      return updated;
     },
     []
   );
@@ -128,21 +177,29 @@ export function FormsProvider({ children }: { children: ReactNode }) {
   const value = useMemo<FormsContextValue>(
     () => ({
       forms,
+      isLoading,
+      error,
+      refreshForms,
       getFormById,
+      loadFormById,
       createForm,
       renameForm,
       duplicateForm,
       deleteForm,
-      updateForm,
+      saveForm,
     }),
     [
       forms,
+      isLoading,
+      error,
+      refreshForms,
       getFormById,
+      loadFormById,
       createForm,
       renameForm,
       duplicateForm,
       deleteForm,
-      updateForm,
+      saveForm,
     ]
   );
 

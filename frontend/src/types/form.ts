@@ -36,6 +36,7 @@ export interface Question {
 export interface FormSummary {
   id: string;
   title: string;
+  description?: string;
   status: FormStatus;
   responseCount: number;
   updatedAt: string;

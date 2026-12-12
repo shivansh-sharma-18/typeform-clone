@@ -1,3 +1,4 @@
+import { submitFormResponseApi } from "@/lib/api";
 import type { Question } from "@/types/form";
 
 export interface SubmissionAnswer {
@@ -77,12 +78,15 @@ export function buildSubmissionPayload(
 }
 
 /**
- * Placeholder submission handler kept in frontend state for Module 3.
- * Replace the body with `fetch("/api/forms/...", { method: "POST", ... })`
- * when FastAPI persistence is integrated.
+ * Submits the collected respondent answers to the FastAPI backend.
  */
 export async function submitFormResponse(
   payload: FormSubmissionPayload
 ): Promise<FormSubmissionPayload> {
-  return payload;
+  const saved = await submitFormResponseApi(payload.formId, payload.answers);
+  return {
+    formId: saved.form_id,
+    answers: saved.answers,
+    submittedAt: saved.submitted_at,
+  };
 }
