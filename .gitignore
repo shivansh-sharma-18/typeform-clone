@@ -1,0 +1,28 @@
+# Dependencies and virtual environments
+node_modules/
+venv/
+.venv/
+
+# Next.js
+.next/
+out/
+
+# Environment variables
+.env
+.env.*
+!.env.example
+
+# Python cache
+__pycache__/
+*.py[cod]
+
+# Local databases
+*.db
+*.sqlite3
+
+# Local and OS files
+.DS_Store
+
+# Local AI coding instructions
+AGENTS.md
+*.tsbuildinfo

@@ -1,0 +1,42 @@
+@import "tailwindcss";
+
+:root {
+  --tf-bg: #f7f7f7;
+  --tf-surface: #ffffff;
+  --tf-text-primary: #262627;
+  --tf-text-secondary: #6e6e6e;
+  --tf-border: #e5e5e5;
+  --tf-hover: #efefef;
+  --tf-action-primary: #262627;
+  --tf-error: #dc2626;
+  --tf-success: #15803d;
+}
+
+@theme inline {
+  --color-background: var(--tf-bg);
+  --color-surface: var(--tf-surface);
+  --color-primary: var(--tf-text-primary);
+  --color-secondary: var(--tf-text-secondary);
+  --color-border: var(--tf-border);
+  --color-hover: var(--tf-hover);
+  --color-action: var(--tf-action-primary);
+  --color-error: var(--tf-error);
+  --color-success: var(--tf-success);
+  --font-sans: var(--font-inter), -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --font-mono: var(--font-geist-mono), ui-monospace, SFMono-Regular, monospace;
+}
+
+html,
+body {
+  background-color: var(--tf-bg);
+  color: var(--tf-text-primary);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+/* Subtle, consistent keyboard focus treatment */
+:focus-visible {
+  outline: 2px solid var(--tf-text-primary);
+  outline-offset: 2px;
+}
