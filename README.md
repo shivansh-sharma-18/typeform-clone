@@ -8,23 +8,13 @@ A full-stack, Typeform-inspired form builder, public respondent experience, and 
 
 | Resource | URL |
 | --- | --- |
-| **Live Application** | `https://<your-vercel-app>.vercel.app` *(placeholder)* |
-| **Backend Health Check** | `https://<your-render-service>.onrender.com/health` *(placeholder)* |
-| **Example Public Form** | `https://<your-vercel-app>.vercel.app/forms/<published-form-id>` *(placeholder)* |
+| **Live Application** | https://typeform-clone-alpha.vercel.app/ |
+| **Backend Health Check** | https://typeform-clone-api-pk4z.onrender.com/health |
+| **GitHub Repository** | https://github.com/shivansh-sharma-18/typeform-clone |
 
 ### Core User Journeys
 - **Form Creator:** Sign up (`/signup`) → build and customize a form (`/forms/[id]/edit`) → publish and copy the shareable link → inspect performance, question summaries, and CSV exports (`/forms/[id]/results`).
-- **Respondent:** Open a published `/forms/[id]` link (no authentication required) → step through questions one at a time with conditional branching → submit responses.
-
----
-
-## Screenshots
-
-> Add screenshots here once captured from a running instance:
-> - Workspace Dashboard (`docs/screenshots/dashboard.png`)
-> - Form Builder & Design Studio (`docs/screenshots/builder.png`)
-> - Public Respondent Flow (`docs/screenshots/respondent.png`)
-> - Results & Analytics (`docs/screenshots/results.png`)
+- **Respondent:** Open a published `/forms/[id]` link (no authentication required) → step through pages (one question per page, all-in-one, or custom page groups) with conditional branching → submit responses.
 
 ---
 
@@ -33,12 +23,12 @@ A full-stack, Typeform-inspired form builder, public respondent experience, and 
 - **Authentication & Private Workspaces:** Email/password signup and login with `bcrypt` password hashing, HTTP-only session cookies (`tf_session`), CSRF protection (`X-CSRF-Token`), owner-scoped authorization, and account settings with password change (invalidating prior sessions) and sign out.
 - **Workspace Dashboard:** Searchable form list with status filtering (`All`, `Published`, `Drafts`), create, rename, duplicate (remapping question, option, and logic IDs), delete confirmation, and share link copy.
 - **Three-Panel Form Builder:**
-  - **Questions Tab:** First-class **Welcome screen** (start) and **Thank You screen** (end) page entries with independent enable/disable toggles that preserve configuration, plus **8 question types**: Short Text, Long Text, Multiple Choice, Dropdown, Email, Number, Yes/No, and Rating (configurable min/max/labels).
+  - **Questions Tab:** First-class **Welcome screen** (start) and **Thank You screen** (end) page entries with independent enable/disable toggles that preserve configuration, **Page Layout & Question Grouping** (`One question per page`, `All questions on one page`, or `Custom page grouping` with add, rename, reorder, safe delete, and cross-page question moves), plus **8 question types**: Short Text, Long Text, Multiple Choice, Dropdown, Email, Number, Yes/No, and Rating (configurable min/max/labels).
   - Drag-and-drop question ordering, duplicate/delete with confirmation, debounced autosave with sequence protection, unsaved-change navigation guards, and **Undo/Redo** history (`Cmd/Ctrl+Z`, `Cmd/Ctrl+Shift+Z`, `Ctrl+Y`).
   - **Design Studio:** Separated **Global Design** (presets, colors, typography, layout spacing, gradients, background image) and **Current Page Design** (Welcome/Thank-You layout & icons, component presets `Classic` / `Glass` / `Outline` / `Minimal`, and per-question-type overrides across all 8 types) with a single-page live preview synced to the selected page.
   - **Visual Conditional Logic Editor:** Rule builder supporting `show`, `hide`, and `jump_to` actions with `AND`/`OR` combinators and cycle/reference validation.
 - **Publishing & Immutable Versions:** Explicit lifecycle (`Draft`, `Published`, `Changes pending`, `Unpublished`). Publishing creates an immutable `FormVersionModel` snapshot; subsequent draft edits do not alter the live respondent form until republished.
-- **Public Respondent Experience (`/forms/[id]`):** No login required for published forms. One-question-at-a-time conversational flow, keyboard navigation, conditional branching, required validation only on visible/reachable questions, idempotency protection, and deduplicated view/start event tracking.
+- **Public Respondent Experience (`/forms/[id]`):** No login required for published forms. Supports one-question-at-a-time, all-in-one, and custom multi-question pages with keyboard navigation, cross-page conditional branching, required validation only on visible/reachable questions, idempotency protection, and deduplicated view/start event tracking.
 - **Results & Analytics (`/forms/[id]/results`):**
   - **Form Performance:** Aggregate views, starts, submissions, completion rate, and average completion duration.
   - **Response Summary:** Version-aware, conditional-logic-aware question analytics (preserving deleted historical questions and splitting incompatible question versions), 3-answer text preview limit, search, and date filtering.
@@ -112,7 +102,7 @@ typeform-clone/
         │       └── results/page.tsx  # Results & analytics (/forms/[id]/results)
         ├── components/               # builder/, common/, dashboard/, providers/, respondent/, results/, ui/
         ├── data/mock-forms.ts        # Workspace placeholder list (MOCK_WORKSPACES)
-        ├── lib/                      # api.ts, appearance.ts, builder-history.ts, component-design.ts, form-theme.ts, logic-engine.ts, respondent-submission.ts, results-analytics.ts
+        ├── lib/                      # api.ts, appearance.ts, builder-history.ts, component-design.ts, form-theme.ts, logic-engine.ts, page-layout.ts, respondent-submission.ts, results-analytics.ts
         └── types/form.ts             # Shared TypeScript interfaces
 ```
 
@@ -331,7 +321,7 @@ The production architecture pairs a **Vercel Next.js frontend** with a **Render 
 
 ### Database & Ephemeral Storage
 - **Startup Initialization:** FastAPI's `lifespan` hook calls `init_db()` on startup, automatically creating SQLite tables (`Base.metadata.create_all`) if they do not exist.
-- **Ephemeral Filesystem Warning:** Standard container hosting without a mounted persistent disk uses an ephemeral filesystem. Local SQLite data (`typeform.db`) **may reset** after hosting restarts, spin-downs, or redeployments. Do not rely on ephemeral local SQLite storage for durable production data.
+- **Render Free-Tier Warning:** Render free-tier web services use an ephemeral filesystem and spin down after periods of inactivity. Local SQLite data (`typeform.db`) **may reset** after service restarts, spin-downs, or redeployments, and initial requests after spin-down may experience cold-start latency.
 
 ### 1. Backend on Render (FastAPI + SQLite)
 1. Create a **Web Service** on Render connected to this repository with **Root Directory** set to `backend`.
@@ -339,7 +329,7 @@ The production architecture pairs a **Vercel Next.js frontend** with a **Render 
 3. **Start Command:** `uvicorn app.main:app --host 0.0.0.0 --port $PORT --workers 1`
    *(Single worker `--workers 1` is required because `rate_limit.py` uses in-memory storage.)*
 4. Configure environment variables:
-   - `CORS_ORIGINS`: `https://<your-vercel-domain>.vercel.app`
+   - `CORS_ORIGINS`: `https://typeform-clone-alpha.vercel.app`
    - `COOKIE_SECURE`: `true`
    - `DATABASE_URL`: `sqlite:///./typeform.db` (default path inside `backend/` if omitted)
 
@@ -347,19 +337,19 @@ The production architecture pairs a **Vercel Next.js frontend** with a **Render 
 1. Import the repository in Vercel with **Root Directory** set to `frontend`.
 2. **Framework Preset:** Next.js (`npm run build`).
 3. Configure environment variables:
-   - `BACKEND_URL`: `https://<your-render-service>.onrender.com` *(server-side only; do not prefix with `NEXT_PUBLIC_`)*
+   - `BACKEND_URL`: `https://typeform-clone-api-pk4z.onrender.com` *(server-side only; do not prefix with `NEXT_PUBLIC_`)*
    - Leave `NEXT_PUBLIC_API_URL` unset in production so browser API calls use relative `/api/...` paths.
 4. Deploy.
 
 ### Same-Origin Authentication Proxy
-Because frontend (`*.vercel.app`) and backend (`*.onrender.com`) run on separate domains, `SameSite=Lax` cookies in `backend/app/routers/auth.py` would be blocked on direct cross-origin requests. The Route Handler proxy (`frontend/src/app/api/[...path]/route.ts`) forwards `/api/:path*` to `BACKEND_URL` at runtime, preserving `Set-Cookie`, `Cookie`, and `X-CSRF-Token` headers on the Vercel origin. Cookie and CSRF forwarding is verified in unit tests; end-to-end authentication should be verified in a live browser after deployment.
+Because frontend (`typeform-clone-alpha.vercel.app`) and backend (`typeform-clone-api-pk4z.onrender.com`) run on separate domains, `SameSite=Lax` cookies in `backend/app/routers/auth.py` would be blocked on direct cross-origin requests. The Route Handler proxy (`frontend/src/app/api/[...path]/route.ts`) forwards `/api/:path*` to `BACKEND_URL` at runtime, preserving `Set-Cookie`, `Cookie`, and `X-CSRF-Token` headers on the Vercel origin.
 
 ---
 
 ## Known Limitations
 
-- **Workspace Selector Placeholder:** The workspace switcher in `DashboardHeader` (`MOCK_WORKSPACES` in `frontend/src/data/mock-forms.ts`) is a frontend-only placeholder; backend forms are scoped directly to `owner_id`.
-- **SQLite Ephemeral Storage:** Hosting platforms without a persistent disk use ephemeral filesystems, so local SQLite data may reset after container restarts or redeployments.
+- **Workspace Selector Placeholder:** `MOCK_WORKSPACES` in `frontend/src/data/mock-forms.ts` is a frontend-only placeholder for the workspace selector UI. All actual forms, versions, and responses are persisted and managed through the FastAPI + SQLite backend, scoped to `owner_id`.
+- **Render Free-Tier SQLite & Spin-Down:** Render free-tier instances use ephemeral disk storage and spin down when idle, so SQLite data may reset on restarts/redeployments and cold starts can delay the first request.
 - **In-Memory Rate Limiter:** `rate_limit.py` stores counters in process memory (requires single-worker execution and resets on restart).
 - **Same-Origin Proxy Dependency:** `auth.py` sets `samesite="lax"` on `tf_session`, so cross-domain deployments rely on the Next.js `/api/[...path]` proxy (`BACKEND_URL`) to keep auth requests same-origin.
 - **No Automated Browser E2E Suite:** Verification currently covers Pytest backend integration tests, Vitest unit tests, ESLint, TypeScript, and `next build` rather than Playwright/Cypress browser tests.
